@@ -1,4 +1,4 @@
-import { $ } from "./utils.js";
+import { $, openModal, closeModal } from "./utils.js";
 
 const KEY = "papo-theme";
 const THEMES = [
@@ -34,15 +34,24 @@ export function initTheme() {
       `<span class="prev" data-theme="${t.id}"><i class="p-side"></i>` +
       `<span class="p-main"><i class="p-line"></i><i class="p-line me"></i><i class="p-line"></i></span></span>` +
       `<span class="label">${t.name}</span>`;
-    b.onclick = () => applyTheme(t.id);
+    b.onclick = () => {
+      // transição suave entre temas, onde o navegador suporta
+      if (document.startViewTransition) document.startViewTransition(() => applyTheme(t.id));
+      else applyTheme(t.id);
+    };
     list.append(b);
   });
   applyTheme(saved() || "aurora");
 
   const modal = $("settings");
-  const open = () => { modal.classList.remove("hidden"); $("st-close").focus(); };
-  const close = () => { modal.classList.add("hidden"); $("open-settings").focus(); };
+  const open = () => { openModal("settings"); $("st-close").focus(); };
+  const close = () => {
+    closeModal("settings");
+    document.dispatchEvent(new Event("settingsclosed"));
+    $("open-settings").focus();
+  };
   $("open-settings").onclick = open;
+  $("logout").addEventListener("click", close);
   $("st-close").onclick = close;
   modal.addEventListener("click", e => { if (e.target === modal) close(); });
   document.addEventListener("keydown", e => {

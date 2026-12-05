@@ -39,6 +39,21 @@ export function confirmTap(b, fn) {
   setTimeout(() => { delete b.dataset.sure; b.textContent = label; b.classList.remove("sure"); }, 3000);
 }
 
+const PATHS = {
+  chat: '<path d="M21 12a8 8 0 0 1-8 8H4l2-3a8 8 0 1 1 15-5z"/>',
+  dots: '<path d="M12 5h.01M12 12h.01M12 19h.01"/>',
+  pin: '<path d="M12 17v5M8 3h8l-1 6 3 4v2H6v-2l3-4z"/>'
+};
+export function icon(name, label, cls = "icon") {
+  const b = document.createElement("button");
+  b.type = "button";
+  b.className = cls;
+  b.title = label;
+  b.setAttribute("aria-label", label);
+  b.innerHTML = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' + PATHS[name] + "</svg>";
+  return b;
+}
+
 export const hhmm = d => d.toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit" });
 
 export function dayLabel(d) {
@@ -52,10 +67,20 @@ export function dayLabel(d) {
 export const clock = s => Math.floor(s / 60) + ":" + String(Math.floor(s % 60)).padStart(2, "0");
 
 export function openModal(id) {
-  $(id).classList.remove("hidden");
+  $(id).classList.remove("hidden", "closing");
   $(id).querySelector("[data-close]")?.focus();
 }
-export const closeModal = id => $(id).classList.add("hidden");
+// fecha com animação de saída
+export function closeModal(id) {
+  const m = $(id);
+  if (m.classList.contains("hidden")) return;
+  m.classList.add("closing");
+  setTimeout(() => {
+    if (!m.classList.contains("closing")) return;
+    m.classList.remove("closing");
+    m.classList.add("hidden");
+  }, 180);
+}
 
 export function toast(msg, ms = 4000) {
   let box = $("toasts");

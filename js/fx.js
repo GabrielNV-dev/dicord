@@ -21,7 +21,7 @@ export function burst(emoji, x = innerWidth / 2, y = innerHeight * 0.7, n = 16) 
 
 export function initFx() {
   document.addEventListener("pointerdown", e => {
-    const b = e.target.closest("button.primary, .send-btn, .row.friend, .card .go");
+    const b = e.target.closest("button.primary, .send-btn, .row.dm, .row.person");
     if (!b || calm()) return;
     const r = b.getBoundingClientRect(), d = Math.max(r.width, r.height);
     const s = document.createElement("span");

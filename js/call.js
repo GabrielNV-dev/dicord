@@ -70,6 +70,11 @@ function updateStage() {
   sh.title = t;
 }
 
+const emit = (name, detail) => document.dispatchEvent(new CustomEvent(name, { detail }));
+const phase = (p, c) => emit("callphase", { phase: p, peer: c.peer });
+// o que o resto do app precisa saber sobre a chamada em andamento
+export const callInfo = () => call && { peer: call.peer, stream: call.stream, remote: call.remote };
+
 function announceCallChange() { document.dispatchEvent(new Event("callchange")); }
 
 // Quem está em chamada agora (a lista de amigos usa isso para mostrar "Em chamada").
@@ -78,7 +83,8 @@ export const callPeerUid = () => call?.peer.uid ?? null;
 function showCallUI(c) {
   const name = c.peer.username;
   $("call-name").textContent = name;
-  avatar($("call-av"), name);
+  avatar($("call-av"), name, c.peer.photo);
+  avatar($("call-me-av"), state.me.username, state.me.photo);
   updateStage();
   $("c-cam").classList.toggle("hidden", !c.video);
   $("local-video").classList.toggle("hidden", !c.video);
@@ -88,11 +94,16 @@ function showCallUI(c) {
   }
   $("local-video").srcObject = c.stream;
   $("remote-video").srcObject = c.remote;
+  // microfone desligado no rodapé: a chamada já começa sem áudio
+  if ($("u-mic").classList.contains("off")) {
+    c.stream.getAudioTracks().forEach(t => { t.enabled = false; });
+    $("c-mic").classList.add("off");
+    $("c-mic").setAttribute("aria-pressed", "true");
+  }
   $("call").classList.remove("hidden");
-  document.body.classList.add("in-call");
-  // vídeo no celular abre em tela cheia; no resto, painel pequeno para continuar conversando
-  setFull(c.video && narrow());
+  setFull(false);
   announceCallChange();
+  phase(c.role === "caller" ? "outgoing" : "connecting", c);
 }
 
 function showIncoming(d) {
@@ -112,6 +123,7 @@ function toggleTrack(kind, button) {
   tracks.forEach(t => { t.enabled = on; });
   button.classList.toggle("off", !on);
   button.setAttribute("aria-pressed", String(!on));
+  if (kind === "audio") emit("micState", !on);
 }
 
 /* ---------- conexão ---------- */
@@ -205,6 +217,7 @@ function createPeer(ref, cfg) {
       clearTimeout(c.timers.connect);
       if (!c.startedAt) {
         c.startedAt = Date.now();
+        phase("connected", c);
         c.timers.tick = setInterval(tick, 1000);
       }
       tick();
@@ -276,6 +289,7 @@ async function startShare() {
   sendSignal(c, { screen: { on: true, id: ss.id } });       // avisa ANTES de mandar as trilhas
   c.screenSenders = ss.getTracks().map(t => c.pc.addTrack(t, ss));
   updateStage();
+  emit("shareState", true);
 }
 
 function stopShare() {
@@ -288,6 +302,7 @@ function stopShare() {
   c.screenSenders = [];
   ss.getTracks().forEach(t => t.stop());
   updateStage();
+  emit("shareState", false);
 }
 
 // Escuta os candidatos ICE do outro lado.
@@ -325,6 +340,7 @@ function watchCall(ref, c) {
     if (!d || call !== c) return;
     if (d.status === "declined" || d.status === "ended") {
       toast(d.status === "declined" ? c.peer.username + " recusou a chamada." : "Chamada encerrada.");
+      if (d.status === "declined") c.declined = true;
       return cleanup();
     }
     if (c.role === "caller" && d.answer && !c.answered) {
@@ -376,6 +392,7 @@ export async function startCall(peer, video) {
       offer: { type: offer.type, sdp: offer.sdp },
       createdAt: serverTimestamp()
     });
+    c.created = true;
     listenCandidates(ref, c);   // agora o documento existe
     await pc.setLocalDescription(offer);
     watchCall(ref, c);
@@ -449,15 +466,21 @@ function cleanup() {
   $("local-video").srcObject = null;
   $("remote-video").srcObject = null;
   $("screen-video").srcObject = null;
+  // quem ligou registra a chamada na conversa
+  if (c.role === "caller" && c.created) {
+    emit("calllog", {
+      peer: c.peer.uid,
+      call: { video: c.video, secs: c.startedAt ? Math.round((Date.now() - c.startedAt) / 1000) : 0, ok: !!c.startedAt }
+    });
+  }
   $("stage").classList.remove("has-screen", "nocam");
   $("c-share").classList.remove("on");
   $("call-note").classList.add("hidden");
   $("call").classList.add("hidden");
   $("call").classList.remove("full");
-  document.body.classList.remove("in-call");
-  document.documentElement.style.removeProperty("--call-h");
   setStatus("");
   announceCallChange();
+  phase(c.declined ? "declined" : "ended", c);
 }
 
 export async function hangup() {
@@ -483,10 +506,6 @@ export function initCalls() {
   document.addEventListener("keydown", e => {
     if (e.key === "Escape" && $("call").classList.contains("full")) setFull(false);
   });
-  // guarda a altura do painel para a lista de amigos não ficar escondida atrás dele
-  new ResizeObserver(() => {
-    document.documentElement.style.setProperty("--call-h", $("call").offsetHeight + "px");
-  }).observe($("call"));
   addEventListener("pagehide", () => { if (call) hangup(); });
 }
 

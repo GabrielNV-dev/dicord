@@ -4,69 +4,49 @@
 #incoming-call .ic-text span{color:var(--muted);font-size:13px}
 #incoming-call .ic-text b{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 
-/* ---------- chamada ----------
-   Padrão: painel flutuante no canto inferior esquerdo (sobre a barra lateral),
-   para o resto do app continuar usável. Com .full ocupa a tela toda. */
-#call{position:fixed;z-index:80;left:12px;bottom:12px;width:276px;display:flex;flex-direction:column;background:#111214;color:#f2f3f5;border-radius:14px;box-shadow:0 10px 32px rgba(0,0,0,.5);overflow:hidden}
-.call-top{padding:10px 12px 8px}
-.call-info{display:flex;flex-direction:column;min-width:0}
+/* ---------- chamada: faixa no topo da conversa; .full ocupa a tela toda ---------- */
+#call{display:flex;flex-direction:column;flex:none;background:#08070f;color:#f2f3f5;overflow:hidden;max-height:70%;animation:dock-open .35s ease}
+@keyframes dock-open{from{max-height:0;opacity:0}}
+#call.away{display:none}
+.call-top{padding:10px 16px 0}
+.call-info{display:flex;align-items:baseline;gap:10px;min-width:0}
 .call-info b{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .call-info span{color:#b5bac1;font-size:13px;font-variant-numeric:tabular-nums}
-.stage{position:relative;aspect-ratio:16/9;display:grid;place-items:center;background:#000;min-height:0}
-#remote-video{position:absolute;inset:0;width:100%;height:100%;object-fit:contain;background:#000}
+.stage{position:relative;height:150px;display:grid;place-items:center;min-height:0}
+#remote-video,#screen-video{position:absolute;inset:0;width:100%;height:100%;object-fit:contain;background:#000}
+.stage:not(.novideo){height:min(42vh,420px)}
 .stage.novideo #remote-video{visibility:hidden}
-.stage .peer{display:none;flex-direction:column;align-items:center;gap:12px;z-index:1}
+.stage .peer{display:none;gap:18px;z-index:1}
 .stage.novideo .peer{display:flex}
-.avatar.big{width:120px;height:120px;font-size:48px}
-.pip{position:absolute;right:8px;bottom:8px;width:30%;aspect-ratio:4/3;object-fit:cover;border-radius:8px;background:#000;border:2px solid rgba(255,255,255,.25);transform:scaleX(-1);z-index:2}
-.call-bar{display:flex;justify-content:center;gap:8px;padding:10px}
-.round{width:40px;height:40px;border-radius:50%;padding:0;display:grid;place-items:center;background:#2b2d31;color:#f2f3f5}
-.round:hover{background:#3a3c42}
-.round svg{width:20px;height:20px}
+.tile{border-radius:50%;padding:3px;border:3px solid transparent;transition:border-color .15s,box-shadow .15s,transform .15s}
+.tile.speaking{border-color:var(--success);box-shadow:0 0 22px color-mix(in srgb,var(--success) 60%,transparent);transform:scale(1.07)}
+.avatar.big{width:84px;height:84px;font-size:34px}
+.pip{position:absolute;right:8px;bottom:8px;width:min(180px,28%);aspect-ratio:4/3;object-fit:cover;border-radius:12px;background:#000;border:2px solid rgba(255,255,255,.25);transform:scaleX(-1);z-index:2}
+.call-bar{display:flex;justify-content:center;gap:12px;padding:6px 10px 14px}
+.round{width:48px;height:48px;border-radius:16px;padding:0;display:grid;place-items:center;background:#211e33;color:#f2f3f5}
+.round:hover{background:#322d4d}
+.round svg{width:22px;height:22px}
 .round .slash{display:none}
 .round.off{background:#f2f3f5;color:#111214}
 .round.off:hover{background:#fff}
 .round.off .slash{display:block}
-.round.danger{background:var(--danger);color:#fff}
+.round.danger{background:var(--danger);color:#fff;width:64px}
 .round.danger:hover{background:var(--danger);filter:brightness(1.1)}
-#call:not(.full) .ico-min,#call.full .ico-max{display:none}
-
-/* tela compartilhada pelo outro lado: ocupa o palco; a câmera dele vira miniatura */
-#screen-video{position:absolute;inset:0;width:100%;height:100%;object-fit:contain;background:#000;display:none;z-index:1}
-.stage.has-screen #screen-video{display:block}
-.stage.has-screen #remote-video{inset:auto;top:8px;left:8px;width:30%;height:auto;aspect-ratio:4/3;object-fit:cover;border-radius:8px;border:2px solid rgba(255,255,255,.25);z-index:2}
-.stage.nocam #remote-video{visibility:hidden}
-.call-note{color:#57d38c!important}
 .round.on{background:#23a559;color:#fff}
 .round.on:hover{background:#23a559;filter:brightness(1.1)}
-
-/* painel sem vídeo (chamada de voz): esconde o palco, mas o áudio continua tocando */
-#call:not(.full) .stage.novideo{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);aspect-ratio:auto}
-
-/* tela cheia */
-#call.full{inset:0;width:auto;border-radius:0;box-shadow:none}
+#call:not(.full) .ico-min,#call.full .ico-max{display:none}
+#screen-video{display:none;z-index:1}
+.stage.has-screen #screen-video{display:block}
+.stage.has-screen #remote-video{inset:auto;top:8px;left:8px;width:min(220px,28%);height:auto;aspect-ratio:4/3;object-fit:cover;border-radius:8px;border:2px solid rgba(255,255,255,.25);z-index:2}
+.stage.nocam #remote-video{visibility:hidden}
+.call-note{color:#57d38c!important}
+#call.full{position:fixed;inset:0;z-index:80;max-height:none}
 #call.full .call-top{padding:16px 20px}
-#call.full .call-info span{font-size:14px}
-#call.full .stage{flex:1;aspect-ratio:auto}
-#call.full .stage.novideo{background:#111214}
-#call.full .pip{width:min(180px,32vw);right:16px;bottom:16px;border-radius:12px}
-#call.full .call-bar{gap:14px;padding:18px}
-#call.full .round{width:56px;height:56px}
-#call.full .round svg{width:24px;height:24px}
-#call.full .stage.has-screen #remote-video{width:min(220px,25vw);top:16px;left:16px}
-
-/* o painel não pode tampar o fim da lista de amigos */
-@media(min-width:721px){
-  body.in-call .lists{padding-bottom:calc(var(--call-h,0px) + 24px)}
-}
-
-/* celular: vira uma barra compacta no topo */
+#call.full .stage{flex:1;height:auto}
+#call.full .avatar.big{width:130px;height:130px;font-size:52px}
 @media(max-width:720px){
-  #call:not(.full){top:0;left:0;right:0;bottom:auto;width:auto;height:60px;border-radius:0;flex-direction:row;align-items:center;gap:8px;padding:0 10px}
-  #call:not(.full) .call-top{flex:1;min-width:0;padding:0}
-  #call:not(.full) .call-bar{padding:0;gap:6px}
-  #call:not(.full) .round{width:36px;height:36px}
-  #call:not(.full) .call-note{display:none}
-  #call:not(.full) .stage{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);aspect-ratio:auto}
-  body.in-call #app{margin-top:60px;height:calc(100% - 60px)}
+  .stage:not(.novideo){height:32vh}
+  .stage{height:120px}
+  .avatar.big{width:64px;height:64px;font-size:26px}
 }
+@media(max-height:560px){.stage{height:100px}.avatar.big{width:60px;height:60px;font-size:24px}}

@@ -14,6 +14,7 @@
 <link rel="stylesheet" href="css/call.css">
 <link rel="stylesheet" href="css/chat.css">
 <link rel="stylesheet" href="css/fx.css">
+<link rel="stylesheet" href="css/app.css">
 <!-- aplica o tema salvo antes da página aparecer (evita piscar) -->
 <script src="js/theme-init.js"></script>
 </head>
@@ -63,64 +64,147 @@
 
 <!-- APLICATIVO -->
 <div id="app" class="hidden">
-  <aside>
-    <div class="brandbar"><svg class="logo small" aria-hidden="true" viewBox="0 0 64 64">
+  <nav id="rail" aria-label="Atalhos">
+    <button type="button" class="rail-btn home on" id="home" aria-label="Início" title="Início"><svg class="logo small" aria-hidden="true" viewBox="0 0 64 64">
   <defs><linearGradient id="gb" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#7c5cff"/><stop offset=".55" stop-color="#d44fd0"/><stop offset="1" stop-color="#ff8a5c"/></linearGradient></defs>
   <rect width="64" height="64" rx="18" fill="url(#gb)"/>
   <path d="M27 13c-9.4 0-17 6.5-17 14.5 0 4.1 2 7.800 5.200 10.400L14 46l8.600-4.600c1.400.4 2.900.6 4.400.6 9.4 0 17-6.500 17-14.500S36.400 13 27 13z" fill="#fff" opacity=".45"/>
   <path d="M36 22c-9.9 0-18 6.7-18 15s8.100 15 18 15c1.700 0 3.300-.2 4.800-.6L51 56l-2-8.800c3.100-2.700 5-6.300 5-10.200 0-8.300-8.100-15-18-15z" fill="#fff"/>
   <circle class="dot" cx="28.500" cy="37" r="2.800" fill="#7c5cff"/><circle class="dot" cx="36" cy="37" r="2.800" fill="#c452d6"/><circle class="dot" cx="43.500" cy="37" r="2.800" fill="#ff7a6b"/>
-</svg>
-<span class="word">Papo</span></div>
-    <div class="me">
-      <button type="button" class="av-btn" id="open-profile" title="Meu perfil" aria-label="Meu perfil"><span class="avatar" id="me-av"></span></button>
-      <b id="me-name"></b>
-      <button class="icon" id="open-settings" type="button" aria-label="Aparência" title="Aparência">
+</svg><b class="badge" id="home-badge"></b></button>
+    <i class="rail-sep"></i>
+    <div id="rail-list"></div>
+  </nav>
+
+  <aside>
+    <div class="side-top"><input id="friend-search" type="search" placeholder="Encontre uma conversa" aria-label="Encontre uma conversa"></div>
+    <div class="side-scroll">
+      <button type="button" class="nav-item on" id="nav-friends"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="9" cy="8" r="4"/><path d="M2 21a7 7 0 0 1 14 0M16 4a4 4 0 0 1 0 8M18 15a6 6 0 0 1 4 6"/></svg><span>Amigos</span></button>
+      <div class="side-title"><span>Mensagens diretas</span><button type="button" class="icon" id="new-dm" aria-label="Adicionar amigo" title="Adicionar amigo" ><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></button></div>
+      <div id="friends"></div>
+    </div>
+    <div class="dock">
+      <div id="voice-panel" class="hidden">
+        <div class="vp-top">
+          <span class="signal" aria-hidden="true"><i></i><i></i><i></i></span>
+          <button type="button" class="vp-info" id="vp-open"><b id="vp-status">Voz conectada</b><small id="vp-peer"></small></button>
+          <button type="button" class="icon" id="vp-end" aria-label="Encerrar chamada" title="Encerrar chamada" ><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 15c5-6 13-6 18 0l-3 3-3-2v-3a10 10 0 0 0-6 0v3l-3 2z"/></svg></button>
+        </div>
+        <div class="vp-actions"><button type="button" class="icon" id="vp-mic" aria-label="Silenciar microfone" title="Silenciar microfone" aria-pressed="false"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="2" width="6" height="12" rx="3"/><path d="M19 10v1a7 7 0 0 1-14 0v-1M12 18v4"/><path class="slash" d="M3 3l18 18"/></svg></button><button type="button" class="icon" id="vp-share" aria-label="Compartilhar tela" title="Compartilhar tela" ><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2" y="3" width="20" height="14" rx="2"/><path d="M8 21h8M12 17v4M12 13V8M9.5 10.5 12 8l2.5 2.5"/></svg></button></div>
+      </div>
+      <div class="me">
+        <button type="button" class="av-btn" id="open-profile" title="Meu perfil" aria-label="Meu perfil"><span class="av-wrap"><span class="avatar" id="me-av"></span><i class="dot" id="me-dot"></i></span></button>
+        <div class="me-text"><b id="me-name"></b><small id="me-status"></small></div>
+        <button type="button" class="icon" id="u-mic" aria-label="Silenciar microfone" title="Silenciar microfone" aria-pressed="false"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="2" width="6" height="12" rx="3"/><path d="M19 10v1a7 7 0 0 1-14 0v-1M12 18v4"/><path class="slash" d="M3 3l18 18"/></svg></button>
+        <button type="button" class="icon" id="u-deaf" aria-label="Desligar áudio das chamadas" title="Desligar áudio das chamadas" aria-pressed="false"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 18v-6a8 8 0 0 1 16 0v6"/><rect x="3" y="14" width="4" height="7" rx="2"/><rect x="17" y="14" width="4" height="7" rx="2"/><path class="slash" d="M3 3l18 18"/></svg></button>
+        <button class="icon" id="open-settings" type="button" aria-label="Configurações" title="Configurações">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.9l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.9-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.9.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.9 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.9l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.9.3h0a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5h0a1.7 1.7 0 0 0 1.9-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.9v0a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg>
       </button>
-      <button id="logout">Sair</button>
-    </div>
-    <div class="add">
-      <form id="add-form">
-        <input id="add-user" placeholder="Novo amigo (usuário)" aria-label="Nome de usuário do amigo">
-        <button class="primary">Enviar</button>
-      </form>
-      <small id="add-msg" role="status"></small>
-    </div>
-    <div class="search-box"><input id="friend-search" type="search" placeholder="Buscar conversa" aria-label="Buscar conversa"></div>
-    <div class="lists">
-      <h3 class="req">Pedidos recebidos</h3><div id="incoming" class="req"></div>
-      <h3 class="req">Pedidos enviados</h3><div id="outgoing" class="req"></div>
-      <h3>Conversas</h3><div id="friends"></div>
-    </div>
-  </aside>
-  <main>
-    <div class="head">
-      <button class="back" id="back">Voltar</button>
-      <button type="button" class="peer-btn" id="peer-info" disabled>
-        <span class="avatar hidden" id="peer-av"></span>
-        <span class="peer-text"><span id="chat-title">Conversas</span><small id="chat-sub" aria-live="polite"></small></span>
-      </button>
-      <div class="head-actions hidden" id="call-btns">
-        <button class="icon" id="btn-search" type="button" aria-label="Buscar na conversa" title="Buscar na conversa"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg></button>
-        <button class="icon" id="btn-voice" type="button" aria-label="Chamada de voz" title="Chamada de voz">
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M22 16.9v3a2 2 0 0 1-2.2 2 19.8 19.8 0 0 1-8.6-3.1 19.5 19.5 0 0 1-6-6A19.8 19.8 0 0 1 2.1 4.2 2 2 0 0 1 4.1 2h3a2 2 0 0 1 2 1.7c.1 1 .4 1.9.7 2.8a2 2 0 0 1-.5 2.1L8.1 9.9a16 16 0 0 0 6 6l1.3-1.3a2 2 0 0 1 2.1-.4c.9.3 1.8.6 2.8.7a2 2 0 0 1 1.7 2z"/></svg>
-        </button>
-        <button class="icon" id="btn-video" type="button" aria-label="Chamada de vídeo" title="Chamada de vídeo">
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m22 8-6 4 6 4V8z"/><rect x="2" y="6" width="14" height="12" rx="2"/></svg>
-        </button>
       </div>
     </div>
-    <div id="search-bar" class="hidden"><input id="msg-search" type="search" placeholder="Buscar nas mensagens" aria-label="Buscar nas mensagens"><small id="search-count" role="status"></small><button type="button" class="link" id="search-close">Fechar</button></div>
-    <div class="msgs-wrap">
+  </aside>
+
+  <main>
+    <button type="button" id="call-return" class="hidden">🔊 Voltar à chamada com <b id="call-return-name"></b></button>
+
+    <section id="view-friends" class="view">
+      <header class="head">
+        <button type="button" class="back" id="back-friends">Voltar</button>
+        <span class="head-title"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="9" cy="8" r="4"/><path d="M2 21a7 7 0 0 1 14 0M16 4a4 4 0 0 1 0 8M18 15a6 6 0 0 1 4 6"/></svg><b>Amigos</b></span>
+        <div class="tabs" role="tablist">
+          <i id="tab-ink" aria-hidden="true"></i>
+          <button type="button" class="tab on" role="tab" aria-selected="true" data-tab="online">Disponível</button>
+          <button type="button" class="tab" role="tab" aria-selected="false" data-tab="all">Todos</button>
+          <button type="button" class="tab" role="tab" aria-selected="false" data-tab="pending">Pendente <b class="badge" id="pend-badge"></b></button>
+          <button type="button" class="tab add" role="tab" aria-selected="false" data-tab="add">Adicionar amigo</button>
+        </div>
+      </header>
+      <div class="fv-cols">
+        <div id="fv-body">
+          <div id="fv-people">
+            <input id="friend-filter" type="search" placeholder="Buscar" aria-label="Buscar amigos">
+            <h3 id="fv-count"></h3>
+            <div id="fv-list"></div>
+          </div>
+          <div id="fv-pending" class="hidden">
+            <h3>Pedidos recebidos</h3><div id="incoming"></div>
+            <h3>Pedidos enviados</h3><div id="outgoing"></div>
+            <div class="empty" id="no-pending">Nenhum pedido pendente.</div>
+          </div>
+          <div id="fv-add" class="hidden">
+            <h2>Adicionar amigo</h2>
+            <p>Digite o nome de usuário da pessoa.</p>
+            <form id="add-form">
+              <input id="add-user" placeholder="ex: joao_silva" aria-label="Nome de usuário do amigo">
+              <button class="primary">Enviar pedido</button>
+            </form>
+            <small id="add-msg" role="status"></small>
+          </div>
+        </div>
+        <div id="active-now"><h2>Ativo agora</h2><div id="active-list"></div></div>
+      </div>
+    </section>
+
+    <section id="view-chat" class="view hidden">
+      <header class="head">
+        <button type="button" class="back" id="back">Voltar</button>
+        <button type="button" class="peer-btn" id="peer-info" disabled>
+          <span class="avatar hidden" id="peer-av"></span>
+          <span class="peer-text"><span id="chat-title">Conversas</span><small id="chat-sub" aria-live="polite"></small></span>
+        </button>
+        <div class="head-actions hidden" id="call-btns">
+          <button class="icon" id="btn-voice" type="button" aria-label="Chamada de voz" title="Chamada de voz">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M22 16.9v3a2 2 0 0 1-2.2 2 19.8 19.8 0 0 1-8.6-3.1 19.5 19.5 0 0 1-6-6A19.8 19.8 0 0 1 2.1 4.2 2 2 0 0 1 4.1 2h3a2 2 0 0 1 2 1.7c.1 1 .4 1.9.7 2.8a2 2 0 0 1-.5 2.1L8.1 9.9a16 16 0 0 0 6 6l1.3-1.3a2 2 0 0 1 2.1-.4c.9.3 1.8.6 2.8.7a2 2 0 0 1 1.7 2z"/></svg>
+        </button>
+          <button class="icon" id="btn-video" type="button" aria-label="Chamada de vídeo" title="Chamada de vídeo">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m22 8-6 4 6 4V8z"/><rect x="2" y="6" width="14" height="12" rx="2"/></svg>
+        </button>
+          <button type="button" class="icon" id="btn-pins" aria-label="Mensagens fixadas" title="Mensagens fixadas" ><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 17v5M8 3h8l-1 6 3 4v2H6v-2l3-4z"/></svg></button>
+          <button type="button" class="icon" id="btn-profile" aria-label="Ver perfil" title="Ver perfil" ><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/></svg></button>
+          <button class="icon" id="btn-search" type="button" aria-label="Buscar na conversa" title="Buscar na conversa"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg></button>
+          <div id="search-bar" class="hidden"><input id="msg-search" type="search" placeholder="Buscar na conversa" aria-label="Buscar nas mensagens"><small id="search-count" role="status"></small><button type="button" class="link" id="search-close">Fechar</button></div>
+        </div>
+      </header>
+      <div id="pins-pop" class="hidden" role="region" aria-label="Mensagens fixadas"><h3>Mensagens fixadas</h3><div id="pins-list"></div></div>
+      <!-- CHAMADA: no topo da conversa; o botão de tamanho alterna para tela cheia -->
+<div id="call" class="hidden" role="region" aria-label="Chamada em andamento">
+  <div class="call-top">
+    <div class="call-info"><b id="call-name"></b><span id="call-status" role="status"></span><span id="call-note" class="call-note hidden"></span></div>
+  </div>
+  <div class="stage" id="stage">
+    <video id="screen-video" autoplay playsinline></video>
+    <video id="remote-video" autoplay playsinline></video>
+    <div class="peer"><div class="tile" id="tile-peer"><div class="avatar big" id="call-av"></div></div><div class="tile" id="tile-me"><div class="avatar big" id="call-me-av"></div></div></div>
+    <video id="local-video" class="pip" autoplay playsinline muted></video>
+  </div>
+  <div class="call-bar">
+    <button class="round" id="c-mic" type="button" aria-pressed="false" aria-label="Silenciar microfone" title="Silenciar microfone">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="2" width="6" height="12" rx="3"/><path d="M19 10v1a7 7 0 0 1-14 0v-1M12 18v4"/><path class="slash" d="M3 3l18 18"/></svg>
+    </button>
+    <button class="round" id="c-cam" type="button" aria-pressed="false" aria-label="Desligar câmera" title="Desligar câmera">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m22 8-6 4 6 4V8z"/><rect x="2" y="6" width="14" height="12" rx="2"/><path class="slash" d="M3 3l18 18"/></svg>
+    </button>
+    <button class="round" id="c-share" type="button" aria-pressed="false" aria-label="Compartilhar tela" title="Compartilhar tela">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2" y="3" width="20" height="14" rx="2"/><path d="M8 21h8M12 17v4M12 13V8M9.5 10.5 12 8l2.5 2.5"/></svg>
+    </button>
+    <button class="round" id="c-size" type="button" aria-label="Expandir chamada" title="Expandir chamada">
+      <svg class="ico-max" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 3h6v6M9 21H3v-6M21 3l-7 7M3 21l7-7"/></svg>
+      <svg class="ico-min" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 14h6v6M20 10h-6V4M14 10l7-7M3 21l7-7"/></svg>
+    </button>
+    <button class="round danger" id="c-end" type="button" aria-label="Encerrar chamada" title="Encerrar chamada">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path transform="rotate(135 12 12)" d="M22 16.9v3a2 2 0 0 1-2.2 2 19.8 19.8 0 0 1-8.6-3.1 19.5 19.5 0 0 1-6-6A19.8 19.8 0 0 1 2.1 4.2 2 2 0 0 1 4.1 2h3a2 2 0 0 1 2 1.7c.1 1 .4 1.9.7 2.8a2 2 0 0 1-.5 2.1L8.1 9.9a16 16 0 0 0 6 6l1.3-1.3a2 2 0 0 1 2.1-.4c.9.3 1.8.6 2.8.7a2 2 0 0 1 1.7 2z"/></svg>
+    </button>
+  </div>
+</div>
+      <div class="msgs-wrap">
     <div id="msgs"><div class="placeholder">Escolha um amigo na lista para abrir a conversa, ou envie um pedido de amizade pelo nome de usuário.</div></div>
     <button type="button" id="to-end" class="hidden" aria-label="Ir para o fim"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg><b id="to-end-n" class="hidden"></b></button>
     </div>
-    <form id="send" class="hidden">
+      <form id="send" class="hidden">
       <div id="reply-bar" class="hidden"><div><b id="reply-who"></b><span id="reply-text"></span></div><button type="button" class="icon" id="reply-cancel" aria-label="Cancelar resposta"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 6 6 18M6 6l12 12"/></svg></button></div>
       <div id="rec-bar" class="hidden"><i class="rec-dot"></i><span id="rec-time" role="status">0:00</span><span class="wave" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></span><button type="button" class="link" id="rec-cancel">Descartar</button><button type="button" class="primary" id="rec-send">Enviar áudio</button></div>
       <div id="edit-bar" class="hidden"><span>Editando mensagem</span><button type="button" class="link" id="edit-cancel">Cancelar</button></div>
-      <div class="fmt-wrap">
+      <div class="fmt-wrap hidden">
         <div class="fmt" role="toolbar" aria-label="Formatação do texto">
           <button type="button" class="icon" data-cmd="bold" aria-pressed="false" aria-label="Negrito (Ctrl+B)" title="Negrito (Ctrl+B)"><b>B</b></button>
           <button type="button" class="icon" data-cmd="italic" aria-pressed="false" aria-label="Itálico (Ctrl+I)" title="Itálico (Ctrl+I)"><i>I</i></button>
@@ -133,28 +217,43 @@
       </div>
       <div id="emoji-pop" class="hidden" role="group" aria-label="Emojis"></div>
       <div class="compose">
-        <button type="button" class="icon" id="btn-emoji" aria-label="Emojis" title="Emojis"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M8 14s1.5 2 4 2 4-2 4-2M9 9h.01M15 9h.01"/></svg></button>
-        <button type="button" class="icon" id="btn-image" aria-label="Enviar foto" title="Enviar foto"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="3"/><circle cx="8.5" cy="8.5" r="1.5"/><path d="m21 15-5-5L5 21"/></svg></button>
+        <button type="button" class="icon" id="btn-image" aria-label="Enviar foto" title="Enviar foto" ><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></button>
         <input type="file" id="file-image" accept="image/*" hidden>
-        <div id="text" contenteditable="true" role="textbox" aria-multiline="true" aria-label="Mensagem" data-placeholder="Escreva uma mensagem" class="is-empty"></div>
+        <div id="text" contenteditable="true" role="textbox" aria-multiline="true" aria-label="Mensagem" data-placeholder="Conversar" class="is-empty"></div>
+        <button type="button" class="icon" id="btn-format" aria-pressed="false" aria-label="Formatação" title="Formatação">Aa</button>
+        <button type="button" class="icon" id="btn-emoji" aria-label="Emojis" title="Emojis"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M8 14s1.5 2 4 2 4-2 4-2M9 9h.01M15 9h.01"/></svg></button>
         <button type="button" class="send-btn" id="btn-mic" aria-label="Gravar áudio" title="Gravar áudio"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="2" width="6" height="12" rx="3"/><path d="M19 10v1a7 7 0 0 1-14 0v-1M12 18v4"/></svg></button>
         <button class="send-btn" id="btn-send" aria-label="Enviar" title="Enviar"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M22 2 11 13M22 2l-7 20-4-9-9-4z"/></svg></button>
       </div>
       <small id="count" class="hidden"></small>
     </form>
+    </section>
   </main>
 </div>
+<div id="friend-menu" class="hidden" role="menu"></div>
 
 <!-- APARÊNCIA -->
 <div id="settings" class="modal hidden" role="dialog" aria-modal="true" aria-labelledby="st-title">
   <div class="modal-card">
     <div class="modal-head">
-      <h2 id="st-title">Aparência</h2>
+      <h2 id="st-title">Configurações</h2>
       <button class="icon" id="st-close" type="button" aria-label="Fechar">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M18 6 6 18M6 6l12 12"/></svg>
       </button>
     </div>
+    <h3>Aparência</h3>
     <div class="themes" id="themes" role="radiogroup" aria-label="Tema"></div>
+    <h3>Sons</h3>
+    <label class="check"><input type="checkbox" id="st-effects"> Sons de ações, mensagens e toque</label>
+    <label class="check"><input type="checkbox" id="st-music"> Música de espera ao ligar</label>
+    <label for="st-volume">Volume</label><input type="range" id="st-volume" min="0" max="100">
+    <div class="tests">
+      <button type="button" data-test="receive">Mensagem</button>
+      <button type="button" data-test="join">Entrou na chamada</button>
+      <button type="button" data-loop="ring">▶ Toque</button>
+      <button type="button" data-loop="wait">▶ Música de espera</button>
+    </div>
+    <button type="button" class="wide danger" id="logout">Sair da conta</button>
   </div>
 </div>
 
@@ -164,8 +263,10 @@
     <div class="profile-top"><span class="avatar big" id="pf-av"></span>
       <div class="profile-photo"><button type="button" id="pf-pick">Trocar foto</button><button type="button" class="link" id="pf-remove">Remover foto</button></div>
       <input type="file" id="pf-file" accept="image/*" hidden></div>
-    <label for="pf-about">Recado</label><input id="pf-about" maxlength="120" placeholder="Disponível">
-    <label class="check"><input type="checkbox" id="pf-sound"> Sons de mensagem e chamada</label>
+    <label for="pf-status">Status</label>
+    <select id="pf-status"><option value="online">Disponível</option><option value="idle">Ausente</option><option value="dnd">Não perturbe</option><option value="invisible">Invisível</option></select>
+    <label for="pf-about">Recado</label><input id="pf-about" maxlength="120" placeholder="O que você está fazendo?">
+    
     <label class="check"><input type="checkbox" id="pf-notify"> Notificações do navegador</label>
     <label class="check"><input type="checkbox" id="pf-receipts"> Confirmação de leitura</label>
     <button type="button" class="primary wide" id="pf-save">Salvar</button>
@@ -193,37 +294,6 @@
   <div class="ic-text"><b id="ic-name"></b><span id="ic-kind"></span></div>
   <button class="primary" id="ic-accept" type="button">Atender</button>
   <button class="danger" id="ic-decline" type="button">Recusar</button>
-</div>
-
-<!-- CHAMADA (painel flutuante; o botão de tamanho alterna para tela cheia) -->
-<div id="call" class="hidden" role="region" aria-label="Chamada em andamento">
-  <div class="call-top">
-    <div class="call-info"><b id="call-name"></b><span id="call-status" role="status"></span><span id="call-note" class="call-note hidden"></span></div>
-  </div>
-  <div class="stage" id="stage">
-    <video id="screen-video" autoplay playsinline></video>
-    <video id="remote-video" autoplay playsinline></video>
-    <div class="peer"><div class="avatar big" id="call-av"></div></div>
-    <video id="local-video" class="pip" autoplay playsinline muted></video>
-  </div>
-  <div class="call-bar">
-    <button class="round" id="c-mic" type="button" aria-pressed="false" aria-label="Silenciar microfone" title="Silenciar microfone">
-      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="2" width="6" height="12" rx="3"/><path d="M19 10v1a7 7 0 0 1-14 0v-1M12 18v4"/><path class="slash" d="M3 3l18 18"/></svg>
-    </button>
-    <button class="round" id="c-cam" type="button" aria-pressed="false" aria-label="Desligar câmera" title="Desligar câmera">
-      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m22 8-6 4 6 4V8z"/><rect x="2" y="6" width="14" height="12" rx="2"/><path class="slash" d="M3 3l18 18"/></svg>
-    </button>
-    <button class="round" id="c-share" type="button" aria-pressed="false" aria-label="Compartilhar tela" title="Compartilhar tela">
-      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2" y="3" width="20" height="14" rx="2"/><path d="M8 21h8M12 17v4M12 13V8M9.5 10.5 12 8l2.5 2.5"/></svg>
-    </button>
-    <button class="round" id="c-size" type="button" aria-label="Expandir chamada" title="Expandir chamada">
-      <svg class="ico-max" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 3h6v6M9 21H3v-6M21 3l-7 7M3 21l7-7"/></svg>
-      <svg class="ico-min" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 14h6v6M20 10h-6V4M14 10l7-7M3 21l7-7"/></svg>
-    </button>
-    <button class="round danger" id="c-end" type="button" aria-label="Encerrar chamada" title="Encerrar chamada">
-      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path transform="rotate(135 12 12)" d="M22 16.9v3a2 2 0 0 1-2.2 2 19.8 19.8 0 0 1-8.6-3.1 19.5 19.5 0 0 1-6-6A19.8 19.8 0 0 1 2.1 4.2 2 2 0 0 1 4.1 2h3a2 2 0 0 1 2 1.7c.1 1 .4 1.9.7 2.8a2 2 0 0 1-.5 2.1L8.1 9.9a16 16 0 0 0 6 6l1.3-1.3a2 2 0 0 1 2.1-.4c.9.3 1.8.6 2.8.7a2 2 0 0 1 1.7 2z"/></svg>
-    </button>
-  </div>
 </div>
 
 <script type="module" src="js/main.js"></script>

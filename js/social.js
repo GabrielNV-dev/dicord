@@ -6,19 +6,26 @@ import { $, avatar, toast, hhmm, dayLabel, openModal, closeModal } from "./utils
 import { state } from "./state.js";
 import { prefs } from "./notify.js";
 import { squarePhoto } from "./media.js";
+import { soundPrefs, sfx, startLoop, stopLoop, isLooping } from "./sound.js";
 
 const BEAT = 45000, ONLINE_MS = 110000;
+const STATUS = { online: "Disponível", idle: "Ausente", dnd: "Não perturbe", invisible: "Invisível" };
 let timer = null, unsubMe = null, draftPhoto = "";
 
 const mine = () => doc(db, "users", state.me.uid);
-const beat = (online = true) => state.me
-  ? updateDoc(mine(), { online, lastSeen: serverTimestamp() }).catch(console.warn)
-  : Promise.resolve();
+const beat = (online = true) => {
+  if (!state.me) return Promise.resolve();
+  // invisível: não atualiza o "visto por último" e aparece offline
+  const data = state.me.status === "invisible" ? { online: false } : { online, lastSeen: serverTimestamp() };
+  return updateDoc(mine(), data).catch(console.warn);
+};
+export const setInCall = incall => state.me && updateDoc(mine(), { incall }).catch(console.warn);
+export const presenceKind = u => isOnline(u) ? (u.status === "idle" || u.status === "dnd" ? u.status : "online") : "off";
 
 export const isOnline = u => !!u?.online && !!u.lastSeen && Date.now() - u.lastSeen.toMillis() < ONLINE_MS;
 
 export function presenceText(u) {
-  if (isOnline(u)) return "online";
+  if (isOnline(u)) return { idle: "ausente", dnd: "não perturbe" }[u.status] || "online";
   if (!u?.lastSeen) return "offline";
   const d = u.lastSeen.toDate();
   return `visto ${dayLabel(d).toLowerCase()} às ${hhmm(d)}`;
@@ -27,16 +34,20 @@ export function presenceText(u) {
 function paintMe() {
   const me = state.me;
   avatar($("me-av"), me.username, me.photo);
+  const s = me.status || "online";
+  $("me-status").textContent = STATUS[s];
+  $("me-dot").dataset.kind = s === "invisible" ? "off" : s;
 }
 
 export function startSocial() {
+  let first = true;
   unsubMe = onSnapshot(mine(), s => {
     const d = s.data();
     if (!d || !state.me) return;
-    Object.assign(state.me, { photo: d.photo || "", about: d.about || "", receipts: d.receipts !== false });
+    Object.assign(state.me, { photo: d.photo || "", about: d.about || "", receipts: d.receipts !== false, status: STATUS[d.status] ? d.status : "online" });
     paintMe();
+    if (first) { first = false; beat(); setInCall(false); }
   });
-  beat();
   timer = setInterval(() => { if (!document.hidden) beat(); }, BEAT);
 }
 
@@ -57,7 +68,7 @@ export function initSocial() {
     draftPhoto = me.photo || "";
     avatar($("pf-av"), me.username, draftPhoto);
     $("pf-about").value = me.about || "";
-    $("pf-sound").checked = prefs.sound;
+    $("pf-status").value = me.status || "online";
     $("pf-notify").checked = prefs.notify && window.Notification?.permission === "granted";
     $("pf-receipts").checked = me.receipts !== false;
     openModal("profile");
@@ -77,20 +88,42 @@ export function initSocial() {
     if (p !== "granted") { e.target.checked = false; toast("O navegador não liberou as notificações."); }
   };
   $("pf-save").onclick = async () => {
-    prefs.sound = $("pf-sound").checked;
     prefs.notify = $("pf-notify").checked;
     try {
-      await updateDoc(mine(), { photo: draftPhoto, about: $("pf-about").value.trim(), receipts: $("pf-receipts").checked });
+      const status = $("pf-status").value;
+      await updateDoc(mine(), { photo: draftPhoto, about: $("pf-about").value.trim(), receipts: $("pf-receipts").checked, status });
+      state.me.status = status;
+      beat();
+      sfx("success");
       closeModal("profile");
       toast("Perfil salvo ✨", 2500);
     } catch (e) { console.warn(e); toast("Não foi possível salvar o perfil."); }
   };
 
+  // sons (dentro das configurações)
+  const stopTests = () => ["ring", "wait"].forEach(n => stopLoop(n));
+  $("open-settings").addEventListener("click", () => {
+    $("st-effects").checked = soundPrefs.effects;
+    $("st-music").checked = soundPrefs.music;
+    $("st-volume").value = soundPrefs.volume;
+  });
+  $("st-effects").onchange = e => { soundPrefs.effects = e.target.checked; stopTests(); sfx("success"); };
+  $("st-music").onchange = e => { soundPrefs.music = e.target.checked; stopTests(); };
+  $("st-volume").oninput = e => { soundPrefs.volume = +e.target.value; };
+  $("st-volume").onchange = () => sfx("receive");
+  document.querySelectorAll("[data-test]").forEach(b => b.onclick = () => sfx(b.dataset.test));
+  document.querySelectorAll("[data-loop]").forEach(b => b.onclick = () => {
+    const was = isLooping(b.dataset.loop);
+    stopTests();
+    if (!was) startLoop(b.dataset.loop);
+  });
+  document.addEventListener("settingsclosed", stopTests);
+
   // fechar janelas: botão, clique fora ou Esc
   document.querySelectorAll(".modal:not(#settings)").forEach(m => m.addEventListener("click", e => {
-    if (e.target === m || e.target.closest("[data-close]")) m.classList.add("hidden");
+    if (e.target === m || e.target.closest("[data-close]")) closeModal(m.id);
   }));
   document.addEventListener("keydown", e => {
-    if (e.key === "Escape") document.querySelectorAll(".modal:not(#settings)").forEach(m => m.classList.add("hidden"));
+    if (e.key === "Escape") document.querySelectorAll(".modal:not(#settings)").forEach(m => closeModal(m.id));
   });
 }

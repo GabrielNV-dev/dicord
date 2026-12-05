@@ -1,14 +1,16 @@
 import { db } from "./firebase.js";
-import { collection, doc, addDoc, updateDoc, deleteDoc, deleteField, query, orderBy, limitToLast, onSnapshot, serverTimestamp }
+import { collection, doc, addDoc, updateDoc, deleteDoc, deleteField, query, where, orderBy, limitToLast, onSnapshot, serverTimestamp }
   from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
 import { $, avatar, toast, btn, confirmTap, hhmm, dayLabel, clock, safeImage, safeAudio, openModal, closeModal } from "./utils.js";
 import { state } from "./state.js";
-import { renderLists, friendList, friendInfo, isTyping } from "./friends.js";
+import { renderLists, friendList, friendInfo, isTyping, openContact } from "./friends.js";
+import { showView } from "./nav.js";
+import { sfx } from "./sound.js";
 import { chatId, preview, bumpLast, replaceLast, setTyping, markRead } from "./meta.js";
 import { presenceText } from "./social.js";
 import { compressImage, record, MAX_MEDIA, MAX_AUDIO_S } from "./media.js";
-import { play } from "./notify.js";
 import { burst } from "./fx.js";
+import { callInfo } from "./call.js";
 
 const MAX_CHARS = 1000;          // limite do texto puro (igual ao das regras do Firestore)
 const MAX_SEGS = 60;             // limite de trechos formatados por mensagem
@@ -141,6 +143,7 @@ function syncEmpty() {
   const showSend = !empty || editingId !== null;
   $("btn-send").classList.toggle("hidden", !showSend);
   $("btn-mic").classList.toggle("hidden", showSend);
+  $("text").dataset.placeholder = state.current ? "Conversar com @" + state.current.username : "Conversar";
 }
 
 function updateCount() {
@@ -246,12 +249,13 @@ async function post(data, other = state.current.uid) {
   const full = { uid: state.me.uid, text: "", ...data, createdAt: serverTimestamp() };
   try {
     const sending = addDoc(msgsCol(other), full);
-    play("send");
+    if (!full.call) sfx("send");
     await sending;
     await bumpLast(other, full);
     return true;
   } catch (e) {
     console.warn(e);
+    sfx("error");
     toast("Não foi possível enviar. Confira se as novas regras do Firestore foram publicadas.");
     return false;
   }
@@ -436,6 +440,22 @@ export function initChat() {
   EMOJIS.forEach(e => emoji.append(btn(e, "", () => insertEmoji(e))));
   emoji.addEventListener("mousedown", e => e.preventDefault());
   $("btn-emoji").onclick = () => emoji.classList.toggle("hidden");
+  $("btn-format").onclick = () => {
+    const on = !bar.classList.toggle("hidden");
+    $("btn-format").setAttribute("aria-pressed", String(on));
+    editor.focus();
+  };
+  $("btn-pins").onclick = openPins;
+  $("btn-profile").onclick = $("peer-info").onclick = () => state.current && openContact(state.current);
+  $("back-friends").onclick = () => $("app").classList.remove("chatting");
+  document.addEventListener("click", e => { if (!e.target.closest("#pins-pop, #btn-pins, #toasts")) closePins(); });
+  // ao atender, abre a conversa de quem ligou
+  document.addEventListener("callphase", e => { if (e.detail.phase === "connecting") openChat(e.detail.peer); });
+  document.addEventListener("calllog", e => post({ call: e.detail.call }, e.detail.peer));
+  $("call-return").onclick = $("vp-open").onclick = () => {
+    const peer = callInfo()?.peer;
+    if (peer) openChat(peer);
+  };
   document.addEventListener("click", e => {
     if (!e.target.closest(".fmt-wrap")) closePop();
     if (!e.target.closest("#emoji-pop, #btn-emoji")) emoji.classList.add("hidden");
@@ -581,6 +601,7 @@ async function copyText(text) {
 function removeMessage(id) {
   if (editingId === id) stopEditing();
   const other = state.current.uid, isLast = [...cache.keys()].pop() === id;
+  sfx("delete");
   deleteDoc(doc(msgsCol(), id)).then(() => { if (isLast) replaceLast(other, "🚫 Mensagem apagada"); }).catch(e => {
     console.warn(e);
     toast("Não foi possível apagar. Só dá para apagar em até 15 minutos.");
@@ -591,6 +612,7 @@ function react(id, emoji, at) {
   const m = cache.get(id);
   if (!m) return;
   const same = m.reactions?.[state.me.uid] === emoji;
+  if (!same) sfx("react");
   if (!same && at) { const r = at.getBoundingClientRect(); burst(emoji, r.x + r.width / 2, r.y, 7); }
   updateDoc(doc(msgsCol(), id), { ["reactions." + state.me.uid]: same ? deleteField() : emoji })
     .catch(e => { console.warn(e); toast("Não foi possível reagir."); });
@@ -618,7 +640,8 @@ function makeActions(el, id, m, mine, createdMs) {
   REACTIONS.forEach(e => reacts.append(btn(e, "", b => { react(id, e, b); el.classList.remove("show-acts"); })));
   const row = document.createElement("div");
   row.className = "cmds";
-  row.append(btn("Responder", "", () => startReply(id)), btn("Encaminhar", "", () => forward(cache.get(id))));
+  row.append(btn("Responder", "", () => startReply(id)), btn("Encaminhar", "", () => forward(cache.get(id))),
+    btn(m.pinned ? "Desafixar" : "Fixar", "", () => pin(id, !cache.get(id).pinned)));
   if (m.text) row.append(btn("Copiar", "", () => copyText(cache.get(id).text)));
   if (mine && createdMs && Date.now() - createdMs < WINDOW_MS) {
     if (!m.audio && !m.forwarded) row.append(btn("Editar", "act-own", () => startEditing(id)));
@@ -659,10 +682,88 @@ function audioPlayer(m) {
   return box;
 }
 
+function pin(id, on) {
+  sfx(on ? "react" : "close");
+  updateDoc(doc(msgsCol(), id), { pinned: on ? true : deleteField() })
+    .then(() => toast(on ? "Mensagem fixada 📌" : "Mensagem desafixada.", 2000))
+    .catch(e => { console.warn(e); toast("Não foi possível fixar a mensagem."); });
+}
+
+let unsubPins = null;
+function closePins() {
+  if (unsubPins) unsubPins();
+  unsubPins = null;
+  $("pins-pop").classList.add("hidden");
+}
+function openPins() {
+  if (unsubPins) return closePins();
+  $("pins-pop").classList.remove("hidden");
+  sfx("open");
+  unsubPins = onSnapshot(query(msgsCol(), where("pinned", "==", true)), snap => {
+    const items = [];
+    snap.forEach(d => {
+      const m = d.data();
+      const it = document.createElement("div");
+      it.className = "pin-item";
+      const who = document.createElement("b"), txt = document.createElement("span");
+      who.textContent = nameOf(m.uid);
+      txt.textContent = preview(m);
+      it.append(who, txt, btn("Ir", "link", () => { closePins(); jumpTo(d.id); }), btn("Desafixar", "link", () => pin(d.id, false)));
+      items.push(it);
+    });
+    if (!items.length) items.push(placeholderText("Nada fixado. Use “Fixar” no menu de uma mensagem."));
+    $("pins-list").replaceChildren(...items);
+  }, e => { console.warn(e); toast("Não foi possível ver as fixadas."); });
+}
+const placeholderText = t => { const d = document.createElement("div"); d.className = "empty"; d.textContent = t; return d; };
+
+function jumpTo(id) {
+  const target = nodes.get(id)?.el;
+  if (!target) return toast("A mensagem não está carregada. Use “Carregar mensagens anteriores”.");
+  target.scrollIntoView({ block: "center", behavior: "smooth" });
+  target.classList.remove("flash"); void target.offsetWidth; target.classList.add("flash");
+}
+
+const duration = s => s < 60 ? s + " s" : s < 3600 ? Math.round(s / 60) + " min" : Math.floor(s / 3600) + " h " + Math.round(s % 3600 / 60) + " min";
+
+// linha de histórico: "fulano iniciou uma chamada…"
+function fillCall(el, m) {
+  const ico = document.createElement("span");
+  ico.className = "call-ico" + (m.call.ok ? "" : " missed");
+  ico.textContent = "📞";
+  const p = document.createElement("div");
+  const who = document.createElement("b");
+  who.textContent = m.uid === state.me.uid ? state.me.username : state.current.username;
+  const kind = m.call.video ? "chamada de vídeo" : "chamada";
+  const t = document.createElement("time");
+  t.textContent = m.createdAt ? hhmm(m.createdAt.toDate()) : "";
+  p.append(who, m.call.ok ? ` iniciou uma ${kind} que durou ${duration(+m.call.secs || 0)}. ` : ` fez uma ${kind} que não foi atendida. `, t);
+  el.append(ico, p);
+}
+
 function fillMessage(el, id, m) {
   const mine = m.uid === state.me.uid;
   const createdMs = m.createdAt ? m.createdAt.toMillis() : 0;
   el.replaceChildren();
+  if (m.call) { el.classList.add("event"); delete el.dataset.exp; return fillCall(el, m); }
+  const who = mine ? state.me : { username: state.current.username, photo: friendInfo(m.uid)?.user?.photo };
+  const av = document.createElement("div");
+  av.className = "avatar m-av";
+  avatar(av, who.username, who.photo);
+  const head = document.createElement("div");
+  head.className = "m-head";
+  const nm = document.createElement("b"), when = document.createElement("time");
+  nm.textContent = who.username;
+  const date = m.createdAt?.toDate();
+  when.textContent = date ? (dayLabel(date) === "Hoje" || dayLabel(date) === "Ontem" ? dayLabel(date) + " às " + hhmm(date) : date.toLocaleDateString("pt-BR") + " " + hhmm(date)) : "enviando…";
+  head.append(nm, when);
+  el.append(av, head);
+  if (m.pinned) {
+    const p = document.createElement("small");
+    p.className = "fwd";
+    p.textContent = "📌 Fixada";
+    el.append(p);
+  }
   if (m.forwarded) {
     const f = document.createElement("small");
     f.className = "fwd";
@@ -677,13 +778,7 @@ function fillMessage(el, id, m) {
     who.textContent = nameOf(m.replyTo.uid);
     txt.textContent = m.replyTo.text;
     q.append(who, txt);
-    q.onclick = e => {
-      e.stopPropagation();
-      const target = nodes.get(m.replyTo.id)?.el;
-      if (!target) return toast("A mensagem original não está carregada.");
-      target.scrollIntoView({ block: "center", behavior: "smooth" });
-      target.classList.remove("flash"); void target.offsetWidth; target.classList.add("flash");
-    };
+    q.onclick = e => { e.stopPropagation(); jumpTo(m.replyTo.id); };
     el.append(q);
   }
   if (safeImage(m.image)) {
@@ -714,7 +809,8 @@ function fillMessage(el, id, m) {
   const meta = document.createElement("div");
   meta.className = "meta";
   const t = document.createElement("time");
-  t.textContent = (m.createdAt ? hhmm(m.createdAt.toDate()) : "enviando…") + (m.editedAt ? " · editada" : "");
+  t.textContent = "(editada)";
+  el.classList.toggle("edited", !!m.editedAt);
   meta.append(t);
   if (mine) { const tick = document.createElement("span"); tick.className = "tick"; meta.append(tick); }
   el.append(meta);
@@ -730,6 +826,7 @@ function fillMessage(el, id, m) {
     el.append(box);
   }
   if (m.createdAt) el.append(makeActions(el, id, m, mine, createdMs));
+  el.classList.remove("event");
   if (mine && createdMs && Date.now() - createdMs < WINDOW_MS) el.dataset.exp = String(createdMs + WINDOW_MS);
   else delete el.dataset.exp;
 }
@@ -754,7 +851,7 @@ function render(snap, first) {
   const lastKnown = [...cache.values()].pop()?.createdAt?.toMillis?.() || 0;
   cache.clear();
   const children = [];
-  let day = "", sentByMe = false;
+  let day = "", sentByMe = false, prev = null;
 
   if (snap.size >= pageSize) {
     children.push(btn("Carregar mensagens anteriores", "more", () => { pageSize += PAGE; listen(); }));
@@ -771,6 +868,7 @@ function render(snap, first) {
       sep.className = "day";
       sep.textContent = label;
       children.push(sep);
+      prev = null;
     }
     const mine = m.uid === state.me.uid;
     let n = nodes.get(d.id);
@@ -786,7 +884,13 @@ function render(snap, first) {
       nodes.set(d.id, n);
       if (isNew && !wasKnown.has(d.id)) { if (mine) sentByMe = true; else unseen++; }
     }
-    const sig = JSON.stringify([m.text, m.rich, m.reactions, m.editedAt?.toMillis?.(), m.createdAt?.toMillis?.()]);
+    // mensagens seguidas da mesma pessoa (até 7 min) ficam juntas
+    const cont = !!prev && !m.call && !prev.call && !m.replyTo && prev.uid === m.uid
+      && date - (prev.createdAt ? prev.createdAt.toDate() : new Date()) < 7 * 60000;
+    n.el.classList.toggle("cont", cont);
+    n.el.dataset.time = hhmm(date);
+    prev = m;
+    const sig = JSON.stringify([m.pinned, friendInfo(m.uid)?.user?.photo?.length, state.me.photo?.length, m.text, m.rich, m.reactions, m.editedAt?.toMillis?.(), m.createdAt?.toMillis?.()]);
     if (sig !== n.sig) { n.sig = sig; fillMessage(n.el, d.id, m); }
     children.push(n.el);
   });
@@ -837,12 +941,13 @@ function leaveCurrent() {
   unseen = 0;
   pageSize = PAGE;
   closeSearch();
+  closePins();
   $("emoji-pop").classList.add("hidden");
 }
 
 export function openChat(friend) {
   $("app").classList.add("chatting");
-  if (state.current?.uid === friend.uid) return editor.focus();
+  if (state.current?.uid === friend.uid) { showView("chat"); renderLists(); return editor.focus(); }
   leaveCurrent();
   state.current = friend;
   $("send").classList.remove("hidden");
@@ -852,6 +957,10 @@ export function openChat(friend) {
   $("msgs").replaceChildren();
   paintHeader();
   loadEditor(drafts.get(friend.uid));
+  showView("chat");
+  const wrap = $("view-chat");
+  wrap.classList.remove("swap"); void wrap.offsetWidth; wrap.classList.add("swap");
+  sfx("open");
   renderLists();
   sweepTimer = setInterval(sweepExpired, 15000);
   listen();
@@ -871,6 +980,7 @@ export function closeChat(forgetDrafts) {
   $("to-end").classList.add("hidden");
   $("peer-av").classList.add("hidden");
   $("peer-info").disabled = true;
-  $("msgs").replaceChildren(placeholder("Escolha um amigo na lista para abrir a conversa, ou envie um pedido de amizade pelo nome de usuário."));
+  $("msgs").replaceChildren();
+  showView("friends");
   renderLists();
 }
