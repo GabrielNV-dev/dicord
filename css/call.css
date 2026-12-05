@@ -50,3 +50,33 @@
   .avatar.big{width:64px;height:64px;font-size:26px}
 }
 @media(max-height:560px){.stage{height:100px}.avatar.big{width:60px;height:60px;font-size:24px}}
+
+/* ---------- efeitos sonoros ---------- */
+.call-bar{flex-wrap:wrap}
+.pill{display:flex;gap:4px;padding:4px;border-radius:20px;background:#15131f;border:1px solid #2a2640}
+.pill .round{width:44px;height:44px;border-radius:14px;background:transparent}
+.pill .round:hover{background:#322d4d}
+.pill .round.off{background:#f2f3f5;color:#111214}
+.pill .round.on{background:#322d4d;color:#fff}
+#sb-pop{position:fixed;z-index:95;max-height:62vh;overflow:auto;padding:14px;border-radius:14px;
+  background:#1e1f22;color:#f2f3f5;border:1px solid #2e3035;box-shadow:0 12px 40px rgba(0,0,0,.6);animation:pop-in .14s ease}
+#sb-pop.hidden{display:none}
+.sb-head{display:flex;align-items:center;gap:8px;margin-bottom:10px}
+.sb-head svg{width:18px;height:18px;flex:none}
+.sb-head b{flex:1;font-size:15px}
+.sb-head .link{color:#7983f5}
+.sb-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+.sb-item{display:flex;align-items:center;gap:8px;min-width:0;width:100%;padding:10px;border-radius:8px;background:#2b2d31;color:#f2f3f5;font-size:13px;text-align:left}
+.sb-item:hover{background:#383a40}
+.sb-item span:last-child{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.sb-ico{font-size:20px;line-height:1;flex:none}
+.sb-mine-head{display:flex;align-items:baseline;justify-content:space-between;margin:14px 0 8px;padding-top:12px;border-top:1px solid #2e3035}
+.sb-mine-head small{color:#949ba4;font-size:12px}
+.sb-own{position:relative;min-width:0}
+.sb-own .sb-item{padding-right:26px}
+.sb-del{position:absolute;top:3px;right:3px;width:20px;height:20px;padding:0;border-radius:50%;background:transparent;color:#949ba4;font-size:16px;line-height:1}
+.sb-del:hover{background:#f23f43;color:#fff}
+.sb-add{width:100%;margin-top:8px;padding:9px;border-radius:8px;background:transparent;border:1px dashed #4e5058;color:#b5bac1;font-size:13px}
+.sb-add:hover:not(:disabled){background:#2b2d31;color:#fff}
+.sb-add:disabled{opacity:.45;cursor:not-allowed}
+@media(max-width:480px){.sb-grid{grid-template-columns:repeat(2,1fr)}}

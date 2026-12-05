@@ -9,6 +9,7 @@ import { initFx } from "./fx.js";
 import { initNav, setTab } from "./nav.js";
 import { initSound, stopLoop } from "./sound.js";
 import { initVoice } from "./voice.js";
+import { initSoundboard, stopSoundboard } from "./soundboard.js";
 
 initTheme();
 initFx();
@@ -20,10 +21,11 @@ initFriends({ onOpen: openChat, onGone: () => closeChat(), onHome: () => closeCh
 initChat();
 initCalls();
 initVoice();
+initSoundboard();
 closeChat();
 
 initAuth({
   onLogin() { setTab("online"); startSocial(); startFriends(); startCalls(); },
-  onLogout() { stopCalls(); stopLoop("ring"); stopLoop("wait"); closeChat(true); stopFriends(); stopSocial(); },
+  onLogout() { stopSoundboard(); stopCalls(); stopLoop("ring"); stopLoop("wait"); closeChat(true); stopFriends(); stopSocial(); },
   beforeLogout: async () => { await hangup(); await goOffline(); }
 });

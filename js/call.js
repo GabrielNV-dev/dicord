@@ -233,6 +233,15 @@ function createPeer(ref, cfg) {
   return pc;
 }
 
+// Canal para outros módulos (efeitos sonoros) usarem o mesmo canal de dados da chamada.
+const dataListeners = new Set();
+export const onCallData = fn => dataListeners.add(fn);
+export function sendCallData(obj) {
+  const c = call;
+  if (!c?.dc || c.dc.readyState !== "open") return false;
+  try { c.dc.send(JSON.stringify(obj)); return true; } catch (e) { return false; }
+}
+
 function sendSignal(c, obj) {
   if (c.dc && c.dc.readyState === "open") c.dc.send(JSON.stringify(obj));
 }
@@ -242,6 +251,8 @@ async function onSignal(c, raw) {
   if (call !== c) return;
   let msg;
   try { msg = JSON.parse(raw); } catch (e) { return; }
+
+  if (msg.sb) { dataListeners.forEach(fn => fn(msg.sb, c.peer)); return; }
 
   if (msg.screen) {
     if (msg.screen.on) {
