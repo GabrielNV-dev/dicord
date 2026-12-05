@@ -1,0 +1,103 @@
+/* ==========================================================
+   Temas (inspirados nos temas do Discord)
+   Cada tema só redefine as variáveis. O tema ativo fica em
+   <html data-theme="...">. Os previews do menu de Aparência
+   usam o mesmo atributo, por isso os seletores não dependem
+   de :root.
+   ========================================================== */
+
+/* Escuro (padrão) */
+:root,
+[data-theme="dark"]{
+  color-scheme:dark;
+  --bg:#313338;        /* área da conversa */
+  --panel:#2b2d31;     /* barra lateral */
+  --panel2:#383a40;    /* botões, balões recebidos */
+  --line:#1e1f22;      /* divisórias */
+  --hover:#404249;
+  --input:#1e1f22;
+  --text:#dbdee1;
+  --muted:#949ba4;
+  --accent:#5865f2;
+  --accent-ink:#ffffff;
+  --danger:#f23f43;
+  --success:#23a559;
+  --mine:#5865f2;
+  --mine-text:#ffffff;
+}
+
+/* Cinza (Ash) */
+[data-theme="ash"]{
+  color-scheme:dark;
+  --bg:#36393f;
+  --panel:#2f3136;
+  --panel2:#40444b;
+  --line:#202225;
+  --hover:#4a4e57;
+  --input:#202225;
+  --text:#dcddde;
+  --muted:#8e9297;
+  --accent:#5865f2;
+  --accent-ink:#ffffff;
+  --danger:#ed4245;
+  --success:#3ba55d;
+  --mine:#5865f2;
+  --mine-text:#ffffff;
+}
+
+/* Onyx (preto) */
+[data-theme="onyx"]{
+  color-scheme:dark;
+  --bg:#0c0c0e;
+  --panel:#000000;
+  --panel2:#1a1a1d;
+  --line:#1f1f23;
+  --hover:#26262a;
+  --input:#161618;
+  --text:#dbdee1;
+  --muted:#8b8d93;
+  --accent:#5865f2;
+  --accent-ink:#ffffff;
+  --danger:#f23f43;
+  --success:#23a559;
+  --mine:#5865f2;
+  --mine-text:#ffffff;
+}
+
+/* Claro */
+[data-theme="light"]{
+  color-scheme:light;
+  --bg:#ffffff;
+  --panel:#f2f3f5;
+  --panel2:#e3e5e8;
+  --line:#d9dbdf;
+  --hover:#d4d7dc;
+  --input:#e3e5e8;
+  --text:#313338;
+  --muted:#5c5e66;
+  --accent:#5865f2;
+  --accent-ink:#ffffff;
+  --danger:#d83c3e;
+  --success:#1a7f45;
+  --mine:#5865f2;
+  --mine-text:#ffffff;
+}
+
+/* Papo (visual original, verde-água) */
+[data-theme="papo"]{
+  color-scheme:dark;
+  --bg:#121c26;
+  --panel:#1a2733;
+  --panel2:#21313f;
+  --line:#2c3f4f;
+  --hover:#2c3f4f;
+  --input:#121c26;
+  --text:#e7eef4;
+  --muted:#8da2b3;
+  --accent:#5fd0b8;
+  --accent-ink:#0c2a24;
+  --danger:#ff7a7a;
+  --success:#5fd0b8;
+  --mine:#24505a;
+  --mine-text:#e7eef4;
+}
