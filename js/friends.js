@@ -5,7 +5,7 @@ import { $, avatar, empty, btn, confirmTap, hhmm, dayLabel, openModal, closeModa
 import { state } from "./state.js";
 import { callPeerUid, startCall } from "./call.js";
 import { chatRef } from "./meta.js";
-import { isOnline, presenceText, presenceKind } from "./social.js";
+import { isOnline, presenceText, presenceKind, bannerOf } from "./social.js";
 import { prefs, notify, setBadge } from "./notify.js";
 import { sfx } from "./sound.js";
 import { burst } from "./fx.js";
@@ -32,8 +32,11 @@ export function openContact(f) {
   const u = watch.get(f.uid)?.user;
   avatar($("ct-av"), f.username, u?.photo);
   $("ct-name").textContent = f.username;
-  $("ct-status").textContent = presenceText(u);
-  $("ct-about").textContent = u?.about || "Sem recado";
+  $("ct-banner").style.background = bannerOf(u?.banner);
+  $("ct-dot").dataset.kind = presenceKind(u);
+  $("ct-status").textContent = [u?.statusText, presenceText(u)].filter(Boolean).join(" · ");
+  $("ct-about").textContent = u?.about || "Sem descrição.";
+  $("ct-since").textContent = u?.createdAt?.toDate ? u.createdAt.toDate().toLocaleDateString("pt-BR", { day: "numeric", month: "long", year: "numeric" }) : "—";
   const mute = () => $("ct-mute").textContent = prefs.isMuted(f.uid) ? "Reativar notificações" : "Silenciar notificações";
   mute();
   $("ct-mute").onclick = () => { prefs.setMuted(f.uid, !prefs.isMuted(f.uid)); mute(); renderLists(); };
@@ -204,7 +207,7 @@ function subtitle(f) {
   if (callPeerUid() === f.uid) return ["Em chamada com você", true];
   if (isTyping(w?.meta, f.uid)) return ["digitando…", true];
   if (u?.incall && isOnline(u)) return ["🔊 Em voz", true];
-  if (u?.about && isOnline(u)) return [u.about, false];
+  if ((u?.statusText || u?.about) && isOnline(u)) return [u.statusText || u.about, false];
   const t = presenceText(u);
   return [t[0].toUpperCase() + t.slice(1), false];
 }
@@ -299,7 +302,7 @@ function activeCard(f) {
   card.innerHTML = avWrap + '<div class="info"><span class="n"></span><small></small></div>';
   paintAvatar(card, f);
   card.querySelector(".n").textContent = f.username;
-  card.querySelector("small").textContent = u.incall ? "🔊 Em uma chamada" : u.about;
+  card.querySelector("small").textContent = u.incall ? "🔊 Em uma chamada" : (u.statusText || u.about);
   card.classList.toggle("voice", !!u.incall);
   card.onclick = () => onOpen(f);
   return card;
@@ -362,9 +365,9 @@ export function renderLists() {
 
   const active = all.filter(f => {
     const u = watch.get(f.uid)?.user;
-    return isOnline(u) && (u.incall || u.about);
+    return isOnline(u) && (u.incall || u.statusText || u.about);
   });
-  const sig = JSON.stringify(active.map(f => [f.uid, watch.get(f.uid).user.incall, watch.get(f.uid).user.about, watch.get(f.uid).user.photo?.length]));
+  const sig = JSON.stringify(active.map(f => [f.uid, watch.get(f.uid).user.incall, watch.get(f.uid).user.about, watch.get(f.uid).user.statusText, watch.get(f.uid).user.photo?.length]));
   if ($("active-list").dataset.sig !== sig || !$("active-list").children.length) {
     $("active-list").dataset.sig = sig;
     $("active-list").replaceChildren(...(active.length ? active.map(activeCard)

@@ -15,6 +15,7 @@
 <link rel="stylesheet" href="css/chat.css">
 <link rel="stylesheet" href="css/fx.css">
 <link rel="stylesheet" href="css/app.css">
+<link rel="stylesheet" href="css/profile.css">
 <!-- aplica o tema salvo antes da página aparecer (evita piscar) -->
 <script src="js/theme-init.js"></script>
 </head>
@@ -257,25 +258,74 @@
   </div>
 </div>
 
-<div id="profile" class="modal hidden" role="dialog" aria-modal="true" aria-label="Meu perfil">
-  <div class="modal-card">
-    <div class="modal-head"><h2>Meu perfil</h2><button class="icon" type="button" data-close aria-label="Fechar"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 6 6 18M6 6l12 12"/></svg></button></div>
-    <div class="profile-top"><span class="avatar big" id="pf-av"></span>
-      <div class="profile-photo"><button type="button" id="pf-pick">Trocar foto</button><button type="button" class="link" id="pf-remove">Remover foto</button></div>
-      <input type="file" id="pf-file" accept="image/*" hidden></div>
-    <label for="pf-status">Status</label>
-    <select id="pf-status"><option value="online">Disponível</option><option value="idle">Ausente</option><option value="dnd">Não perturbe</option><option value="invisible">Invisível</option></select>
-    <label for="pf-about">Recado</label><input id="pf-about" maxlength="120" placeholder="O que você está fazendo?">
-    
-    <label class="check"><input type="checkbox" id="pf-notify"> Notificações do navegador</label>
-    <label class="check"><input type="checkbox" id="pf-receipts"> Confirmação de leitura</label>
-    <button type="button" class="primary wide" id="pf-save">Salvar</button>
+<div id="profile" class="modal hidden" role="dialog" aria-modal="true" aria-label="Editar perfil">
+  <div class="modal-card pf-card">
+    <div class="modal-head"><h2>Editar perfil</h2><button class="icon" type="button" data-close aria-label="Fechar"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 6 6 18M6 6l12 12"/></svg></button></div>
+    <div class="pf-grid">
+      <div class="pf-form">
+        <label>Foto de perfil</label>
+        <div class="pf-photo-row"><button type="button" id="pf-pick">Trocar foto</button><button type="button" class="link" id="pf-remove">Remover</button></div>
+        <input type="file" id="pf-file" accept="image/*" hidden>
+        <label>Cor da faixa</label>
+        <div class="swatches" id="pf-banners" role="radiogroup" aria-label="Cor da faixa"></div>
+        <label for="pf-status">Status</label>
+        <select id="pf-status"><option value="online">Disponível</option><option value="idle">Ausente</option><option value="dnd">Não perturbe</option><option value="invisible">Invisível</option></select>
+        <label for="pf-text">Status personalizado</label>
+        <input id="pf-text" maxlength="60" placeholder="O que você está fazendo agora?">
+        <label for="pf-about">Sobre mim</label>
+        <textarea id="pf-about" maxlength="190" rows="3" placeholder="Conte um pouco sobre você"></textarea>
+        <small class="count" id="pf-count">0/190</small>
+        <label class="check"><input type="checkbox" id="pf-notify"> Notificações do navegador</label>
+        <label class="check"><input type="checkbox" id="pf-receipts"> Confirmação de leitura</label>
+      </div>
+      <div class="pf-preview-col">
+        <label>Prévia</label>
+        <div class="pcard" id="pf-preview">
+          <div class="pcard-banner" id="pv-banner"></div>
+          <div class="pcard-body">
+            <span class="av-wrap pcard-av"><span class="avatar big" id="pf-av"></span><i class="dot" id="pv-dot"></i></span>
+            <b class="pcard-name" id="pv-name"></b>
+            <span class="pcard-sub" id="pv-text"></span>
+            <div class="pcard-sec"><h4>Sobre mim</h4><p id="pv-about"></p></div>
+          </div>
+        </div>
+      </div>
+    </div>
+    <button type="button" class="primary wide" id="pf-save">Salvar alterações</button>
+  </div>
+</div>
+<div id="me-pop" class="hidden" role="dialog" aria-label="Meu cartão">
+  <div class="pcard">
+    <div class="pcard-banner" id="mp-banner"></div>
+    <div class="pcard-body">
+      <span class="av-wrap pcard-av"><span class="avatar big" id="mp-av"></span><i class="dot" id="mp-dot"></i></span>
+      <b class="pcard-name" id="mp-name"></b>
+      <span class="pcard-sub" id="mp-text"></span>
+      <p class="pcard-about" id="mp-about"></p>
+    </div>
+    <div class="pmenu">
+      <button type="button" id="mp-edit"><span>Editar perfil</span></button>
+      <button type="button" id="mp-status" class="has-sub" aria-haspopup="true"><i class="dot inline" id="mp-sdot"></i><span id="mp-slabel">Disponível</span><em>›</em></button>
+      <div id="mp-sub" class="psub hidden" role="menu">
+        <button type="button" role="menuitem" data-s="online"><i class="dot inline" data-kind="online"></i><span><b>Disponível</b></span></button>
+        <button type="button" role="menuitem" data-s="idle"><i class="dot inline" data-kind="idle"></i><span><b>Ausente</b></span></button>
+        <button type="button" role="menuitem" data-s="dnd"><i class="dot inline" data-kind="dnd"></i><span><b>Não perturbe</b><small>Você não receberá notificações e os sons ficam desligados</small></span></button>
+        <button type="button" role="menuitem" data-s="invisible"><i class="dot inline" data-kind="off"></i><span><b>Invisível</b><small>Você vai aparecer offline</small></span></button>
+      </div>
+    </div>
+    <div class="pmenu">
+      <button type="button" id="mp-copy"><span>Copiar ID do usuário</span></button>
+    </div>
   </div>
 </div>
 <div id="contact" class="modal hidden" role="dialog" aria-modal="true" aria-label="Contato">
   <div class="modal-card">
     <div class="modal-head"><h2>Contato</h2><button class="icon" type="button" data-close aria-label="Fechar"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 6 6 18M6 6l12 12"/></svg></button></div>
-    <div class="profile-top col"><span class="avatar big" id="ct-av"></span><b id="ct-name"></b><span id="ct-status"></span><p id="ct-about"></p></div>
+    <div class="pcard flat"><div class="pcard-banner" id="ct-banner"></div><div class="pcard-body">
+      <span class="av-wrap pcard-av"><span class="avatar big" id="ct-av"></span><i class="dot" id="ct-dot"></i></span>
+      <b class="pcard-name" id="ct-name"></b><span class="pcard-sub" id="ct-status"></span>
+      <div class="pcard-sec"><h4>Sobre mim</h4><p id="ct-about"></p></div>
+      <div class="pcard-sec"><h4>Membro desde</h4><p id="ct-since"></p></div></div></div>
     <button type="button" class="wide" id="ct-mute"></button>
     <button type="button" class="wide danger" id="ct-remove">Desfazer amizade</button>
   </div>

@@ -10,6 +10,10 @@ import { soundPrefs, sfx, startLoop, stopLoop, isLooping } from "./sound.js";
 
 const BEAT = 45000, ONLINE_MS = 110000;
 const STATUS = { online: "Disponível", idle: "Ausente", dnd: "Não perturbe", invisible: "Invisível" };
+export const BANNERS = ["#5865f2", "#3ba55d", "#eb459e", "#f0b232", "#ed4245", "#1abc9c", "#9b59b6", "#80848e"];
+export const bannerOf = c => BANNERS.includes(c) ? c : BANNERS[0];
+export const dotKind = s => s === "invisible" ? "off" : (s || "online");
+let draftBanner = BANNERS[0];
 let timer = null, unsubMe = null, draftPhoto = "";
 
 const mine = () => doc(db, "users", state.me.uid);
@@ -35,8 +39,46 @@ function paintMe() {
   const me = state.me;
   avatar($("me-av"), me.username, me.photo);
   const s = me.status || "online";
-  $("me-status").textContent = STATUS[s];
-  $("me-dot").dataset.kind = s === "invisible" ? "off" : s;
+  $("me-status").textContent = me.statusText || STATUS[s];
+  $("me-dot").dataset.kind = dotKind(s);
+  paintPop();
+}
+
+// cartão que abre ao clicar no avatar (como no Discord)
+function paintPop() {
+  const me = state.me, s = me.status || "online";
+  $("mp-banner").style.background = bannerOf(me.banner);
+  avatar($("mp-av"), me.username, me.photo);
+  $("mp-dot").dataset.kind = dotKind(s);
+  $("mp-name").textContent = me.username;
+  $("mp-text").textContent = me.statusText || "";
+  $("mp-about").textContent = me.about || "";
+  $("mp-sdot").dataset.kind = dotKind(s);
+  $("mp-slabel").textContent = STATUS[s];
+}
+const popOpen = () => !$("me-pop").classList.contains("hidden");
+function closePop() { $("me-pop").classList.add("hidden"); $("mp-sub").classList.add("hidden"); $("mp-status").classList.remove("open"); }
+async function pickStatus(status) {
+  closePop();
+  try {
+    await updateDoc(mine(), { status });
+    state.me.status = status;
+    paintMe();
+    beat();
+    sfx("success");
+  } catch (e) { console.warn(e); toast("Não foi possível trocar o status."); }
+}
+
+function paintPreview() {
+  const me = state.me, status = $("pf-status").value;
+  $("pv-banner").style.background = draftBanner;
+  avatar($("pf-av"), me.username, draftPhoto);
+  $("pv-dot").dataset.kind = dotKind(status);
+  $("pv-name").textContent = me.username;
+  $("pv-text").textContent = $("pf-text").value.trim() || STATUS[status];
+  $("pv-about").textContent = $("pf-about").value.trim() || "Sem descrição ainda.";
+  $("pf-count").textContent = $("pf-about").value.length + "/190";
+  document.querySelectorAll("#pf-banners button").forEach(b => b.setAttribute("aria-checked", String(b.dataset.c === draftBanner)));
 }
 
 export function startSocial() {
@@ -44,7 +86,7 @@ export function startSocial() {
   unsubMe = onSnapshot(mine(), s => {
     const d = s.data();
     if (!d || !state.me) return;
-    Object.assign(state.me, { photo: d.photo || "", about: d.about || "", receipts: d.receipts !== false, status: STATUS[d.status] ? d.status : "online" });
+    Object.assign(state.me, { photo: d.photo || "", about: d.about || "", banner: bannerOf(d.banner), statusText: d.statusText || "", since: d.createdAt?.toDate?.() || null, receipts: d.receipts !== false, status: STATUS[d.status] ? d.status : "online" });
     paintMe();
     if (first) { first = false; beat(); setInCall(false); }
   });
@@ -63,23 +105,46 @@ export function initSocial() {
   document.addEventListener("visibilitychange", () => beat(!document.hidden));
   addEventListener("pagehide", () => beat(false));
 
-  $("open-profile").onclick = () => {
+  // cores da faixa
+  BANNERS.forEach(c => {
+    const b = document.createElement("button");
+    b.type = "button"; b.dataset.c = c; b.style.background = c;
+    b.setAttribute("role", "radio"); b.setAttribute("aria-label", "Cor " + c);
+    b.onclick = () => { draftBanner = c; paintPreview(); };
+    $("pf-banners").append(b);
+  });
+  ["pf-status", "pf-text", "pf-about"].forEach(id => $(id).addEventListener("input", paintPreview));
+
+  // clicar no avatar abre o cartão
+  $("open-profile").onclick = e => { e.stopPropagation(); if (popOpen()) closePop(); else { paintPop(); $("me-pop").classList.remove("hidden"); } };
+  $("mp-status").onclick = e => { e.stopPropagation(); const h = $("mp-sub").classList.toggle("hidden"); $("mp-status").classList.toggle("open", !h); };
+  $("mp-sub").querySelectorAll("[data-s]").forEach(b => b.onclick = e => { e.stopPropagation(); pickStatus(b.dataset.s); });
+  $("mp-copy").onclick = async () => {
+    closePop();
+    try { await navigator.clipboard.writeText(state.me.uid); toast("ID copiado.", 2000); }
+    catch (e) { toast("Não foi possível copiar o ID."); }
+  };
+  $("mp-edit").onclick = () => {
+    closePop();
     const me = state.me;
     draftPhoto = me.photo || "";
-    avatar($("pf-av"), me.username, draftPhoto);
+    draftBanner = bannerOf(me.banner);
     $("pf-about").value = me.about || "";
+    $("pf-text").value = me.statusText || "";
     $("pf-status").value = me.status || "online";
     $("pf-notify").checked = prefs.notify && window.Notification?.permission === "granted";
     $("pf-receipts").checked = me.receipts !== false;
+    paintPreview();
     openModal("profile");
   };
+  document.addEventListener("click", e => { if (popOpen() && !e.target.closest("#me-pop")) closePop(); });
   $("pf-pick").onclick = () => $("pf-file").click();
-  $("pf-remove").onclick = () => { draftPhoto = ""; avatar($("pf-av"), state.me.username); };
+  $("pf-remove").onclick = () => { draftPhoto = ""; paintPreview(); };
   $("pf-file").onchange = async e => {
     const f = e.target.files[0];
     e.target.value = "";
     if (!f) return;
-    try { draftPhoto = await squarePhoto(f); avatar($("pf-av"), state.me.username, draftPhoto); }
+    try { draftPhoto = await squarePhoto(f); paintPreview(); }
     catch (err) { toast("Não foi possível ler essa imagem."); }
   };
   $("pf-notify").onchange = async e => {
@@ -91,7 +156,7 @@ export function initSocial() {
     prefs.notify = $("pf-notify").checked;
     try {
       const status = $("pf-status").value;
-      await updateDoc(mine(), { photo: draftPhoto, about: $("pf-about").value.trim(), receipts: $("pf-receipts").checked, status });
+      await updateDoc(mine(), { photo: draftPhoto, about: $("pf-about").value.trim().slice(0, 190), statusText: $("pf-text").value.trim().slice(0, 60), banner: draftBanner, receipts: $("pf-receipts").checked, status });
       state.me.status = status;
       beat();
       sfx("success");
@@ -124,6 +189,6 @@ export function initSocial() {
     if (e.target === m || e.target.closest("[data-close]")) closeModal(m.id);
   }));
   document.addEventListener("keydown", e => {
-    if (e.key === "Escape") document.querySelectorAll(".modal:not(#settings)").forEach(m => closeModal(m.id));
+    if (e.key === "Escape") { closePop(); } if (e.key === "Escape") document.querySelectorAll(".modal:not(#settings)").forEach(m => closeModal(m.id));
   });
 }
