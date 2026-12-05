@@ -1,0 +1,98 @@
+import { auth, db } from "./firebase.js";
+import { createUserWithEmailAndPassword, signInWithEmailAndPassword, signOut, onAuthStateChanged }
+  from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
+import { doc, getDoc, writeBatch, serverTimestamp }
+  from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
+import { $, avatar } from "./utils.js";
+import { state } from "./state.js";
+
+let signingUp = false;
+let mode = "login";
+let hooks = {};
+
+const authError = e => ({
+  "auth/invalid-credential": "E-mail ou senha incorretos.",
+  "auth/email-already-in-use": "Este e-mail já está cadastrado.",
+  "auth/weak-password": "A senha precisa ter pelo menos 6 caracteres.",
+  "auth/invalid-email": "E-mail inválido."
+}[e.code] || e.message);
+
+/**
+ * hooks.onLogin()       – chamado depois que o perfil é carregado
+ * hooks.onLogout()      – chamado quando a sessão termina
+ * hooks.beforeLogout()  – chamado antes de sair (ex.: encerrar chamada)
+ */
+export function initAuth(h) {
+  hooks = h;
+
+  $("sw-btn").onclick = () => {
+    mode = mode === "login" ? "signup" : "login";
+    const s = mode === "signup";
+    $("f-user").classList.toggle("hidden", !s);
+    $("auth-btn").textContent = s ? "Criar conta" : "Entrar";
+    $("auth-sub").textContent = s ? "Crie sua conta em poucos segundos." : "Entre para falar com seus amigos.";
+    $("sw-text").textContent = s ? "Já tem conta?" : "Ainda não tem conta?";
+    $("sw-btn").textContent = s ? "Entrar" : "Criar conta";
+    $("auth-err").textContent = "";
+  };
+
+  $("auth-form").onsubmit = async ev => {
+    ev.preventDefault();
+    $("auth-err").textContent = "";
+    const email = $("email").value.trim(), pass = $("pass").value;
+    try {
+      if (mode === "login") {
+        await signInWithEmailAndPassword(auth, email, pass);
+      } else {
+        const username = $("username").value.trim();
+        if (!/^[a-zA-Z0-9_]{3,20}$/.test(username)) throw { message: "Usuário: 3 a 20 letras, números ou _." };
+        const key = username.toLowerCase();
+        signingUp = true;
+        const cred = await createUserWithEmailAndPassword(auth, email, pass);
+        try {
+          const batch = writeBatch(db);
+          batch.set(doc(db, "usernames", key), { uid: cred.user.uid });
+          batch.set(doc(db, "users", cred.user.uid), { username, usernameLower: key, createdAt: serverTimestamp() });
+          await batch.commit();
+        } catch (e) {
+          await cred.user.delete();   // nome já usado: desfaz a conta
+          throw { message: "Esse nome de usuário já está em uso." };
+        }
+        signingUp = false;
+        await start(cred.user);
+      }
+    } catch (e) { signingUp = false; $("auth-err").textContent = authError(e); }
+  };
+
+  onAuthStateChanged(auth, async user => {
+    if (signingUp) return;
+    if (!user) return stop();
+    await start(user);
+  });
+
+  $("logout").onclick = async () => {
+    try { await hooks.beforeLogout?.(); } catch (e) { console.warn(e); }
+    signOut(auth);
+  };
+}
+
+async function start(user) {
+  const snap = await getDoc(doc(db, "users", user.uid));
+  if (!snap.exists()) { $("auth-err").textContent = "Perfil não encontrado."; return signOut(auth); }
+  state.me = { uid: user.uid, username: snap.data().username };
+  $("auth").classList.add("hidden");
+  $("app").classList.remove("hidden");
+  $("me-name").textContent = state.me.username;
+  avatar($("me-av"), state.me.username);
+  hooks.onLogin?.();
+}
+
+function stop() {
+  hooks.onLogout?.();
+  state.me = null;
+  state.current = null;
+  $("app").classList.add("hidden");
+  $("app").classList.remove("chatting");
+  $("auth").classList.remove("hidden");
+  $("pass").value = "";
+}
