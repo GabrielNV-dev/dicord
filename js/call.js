@@ -42,11 +42,44 @@ const getMedia = video => navigator.mediaDevices.getUserMedia({
 /* ---------- interface ---------- */
 const setStatus = t => { $("call-status").textContent = t; };
 
+const narrow = () => matchMedia("(max-width: 720px)").matches;
+
+function setFull(on) {
+  $("call").classList.toggle("full", on);
+  const b = $("c-size"), t = on ? "Minimizar chamada" : "Expandir chamada";
+  b.setAttribute("aria-label", t);
+  b.title = t;
+  if (on) $("c-end").focus();
+}
+
+function updateStage() {
+  const c = call;
+  if (!c) return;
+  const st = $("stage");
+  st.classList.toggle("nocam", !c.video);
+  st.classList.toggle("has-screen", !!c.remoteScreen);
+  st.classList.toggle("novideo", !c.video && !c.remoteScreen);
+  const note = $("call-note");
+  note.textContent = c.screenStream ? "Você está compartilhando a tela" : "";
+  note.classList.toggle("hidden", !c.screenStream);
+  const sh = $("c-share");
+  sh.classList.toggle("on", !!c.screenStream);
+  sh.setAttribute("aria-pressed", String(!!c.screenStream));
+  const t = c.screenStream ? "Parar de compartilhar" : "Compartilhar tela";
+  sh.setAttribute("aria-label", t);
+  sh.title = t;
+}
+
+function announceCallChange() { document.dispatchEvent(new Event("callchange")); }
+
+// Quem está em chamada agora (a lista de amigos usa isso para mostrar "Em chamada").
+export const callPeerUid = () => call?.peer.uid ?? null;
+
 function showCallUI(c) {
   const name = c.peer.username;
   $("call-name").textContent = name;
   avatar($("call-av"), name);
-  $("stage").classList.toggle("novideo", !c.video);
+  updateStage();
   $("c-cam").classList.toggle("hidden", !c.video);
   $("local-video").classList.toggle("hidden", !c.video);
   for (const b of [$("c-mic"), $("c-cam")]) {
@@ -56,7 +89,10 @@ function showCallUI(c) {
   $("local-video").srcObject = c.stream;
   $("remote-video").srcObject = c.remote;
   $("call").classList.remove("hidden");
-  $("c-end").focus();
+  document.body.classList.add("in-call");
+  // vídeo no celular abre em tela cheia; no resto, painel pequeno para continuar conversando
+  setFull(c.video && narrow());
+  announceCallChange();
 }
 
 function showIncoming(d) {
@@ -85,7 +121,10 @@ function newCall(id, peer, video, role, stream) {
     pc: null, remote: new MediaStream(),
     unsubs: [], pending: [], remoteSet: false, answered: false,
     timers: {}, startedAt: 0,
-    candTypes: new Set(), candWriteFailed: false
+    candTypes: new Set(), candWriteFailed: false,
+    // renegociação e compartilhamento de tela
+    dc: null, dcOpen: false, negReady: false, makingOffer: false, polite: role === "callee",
+    screenStream: null, screenSenders: [], remoteScreen: null, remoteScreenId: null
   };
   return call;
 }
@@ -110,7 +149,35 @@ function createPeer(ref, cfg) {
   c.pc = pc;
   c.stream.getTracks().forEach(t => pc.addTrack(t, c.stream));
 
+  // Canal de dados "negociado" (mesmo id nos dois lados, sem sinalização extra).
+  // Serve para renegociar a conexão durante a chamada, por exemplo ao compartilhar a tela.
+  const dc = pc.createDataChannel("sig", { negotiated: true, id: 0 });
+  c.dc = dc;
+  dc.onopen = () => { c.dcOpen = true; c.negReady = true; };
+  dc.onclose = () => { c.dcOpen = false; };
+  dc.onmessage = e => onSignal(c, e.data);
+  pc.onnegotiationneeded = async () => {
+    if (!c.negReady || call !== c) return;   // a primeira negociação é feita à mão
+    try {
+      c.makingOffer = true;
+      await pc.setLocalDescription();
+      sendSignal(c, { description: { type: pc.localDescription.type, sdp: pc.localDescription.sdp } });
+    } catch (err) { console.warn("Renegociação:", err); }
+    finally { c.makingOffer = false; }
+  };
+
   pc.ontrack = e => {
+    const stream = e.streams[0];
+    if (stream && c.remoteScreenId && stream.id === c.remoteScreenId) {
+      // trilhas da tela compartilhada vão para o player próprio (o áudio da tela vem junto)
+      if (e.track.kind === "video") {
+        c.remoteScreen = stream;
+        $("screen-video").srcObject = stream;
+        updateStage();
+        if (narrow()) setFull(true);
+      }
+      return;
+    }
     if (!c.remote.getTracks().includes(e.track)) c.remote.addTrack(e.track);
   };
 
@@ -151,6 +218,76 @@ function createPeer(ref, cfg) {
     }
   };
   return pc;
+}
+
+function sendSignal(c, obj) {
+  if (c.dc && c.dc.readyState === "open") c.dc.send(JSON.stringify(obj));
+}
+
+// Mensagens do canal de dados: renegociação (padrão "perfect negotiation") e avisos de tela.
+async function onSignal(c, raw) {
+  if (call !== c) return;
+  let msg;
+  try { msg = JSON.parse(raw); } catch (e) { return; }
+
+  if (msg.screen) {
+    if (msg.screen.on) {
+      c.remoteScreenId = msg.screen.id;
+      toast(c.peer.username + " está compartilhando a tela.");
+    } else {
+      c.remoteScreenId = null;
+      c.remoteScreen = null;
+      $("screen-video").srcObject = null;
+      updateStage();
+    }
+  }
+
+  if (msg.description) {
+    const pc = c.pc, d = msg.description;
+    const collision = d.type === "offer" && (c.makingOffer || pc.signalingState !== "stable");
+    if (!c.polite && collision) return;   // quem ligou ignora a oferta que colidiu; quem atendeu cede
+    try {
+      await pc.setRemoteDescription(d);
+      if (d.type === "offer") {
+        await pc.setLocalDescription();
+        sendSignal(c, { description: { type: pc.localDescription.type, sdp: pc.localDescription.sdp } });
+      }
+    } catch (err) { console.warn("Renegociação:", err); }
+  }
+}
+
+async function startShare() {
+  const c = call;
+  if (!c) return;
+  if (c.screenStream) return stopShare();
+  if (!c.dcOpen) return toast("Espere a chamada conectar para compartilhar a tela.");
+  let ss;
+  try {
+    ss = await navigator.mediaDevices.getDisplayMedia({ video: { frameRate: { ideal: 30 } }, audio: true });
+  } catch (e) {
+    if (e.name !== "NotAllowedError") toast("Não foi possível compartilhar a tela.");
+    return;
+  }
+  if (call !== c) { ss.getTracks().forEach(t => t.stop()); return; }
+  c.screenStream = ss;
+  const vt = ss.getVideoTracks()[0];
+  if ("contentHint" in vt) vt.contentHint = "detail";     // prioriza nitidez do texto
+  vt.addEventListener("ended", stopShare);                  // botão "Parar de compartilhar" do navegador
+  sendSignal(c, { screen: { on: true, id: ss.id } });       // avisa ANTES de mandar as trilhas
+  c.screenSenders = ss.getTracks().map(t => c.pc.addTrack(t, ss));
+  updateStage();
+}
+
+function stopShare() {
+  const c = call;
+  if (!c || !c.screenStream) return;
+  const ss = c.screenStream;
+  c.screenStream = null;
+  sendSignal(c, { screen: { on: false } });
+  c.screenSenders.forEach(s => { try { c.pc.removeTrack(s); } catch (e) { /* já removida */ } });
+  c.screenSenders = [];
+  ss.getTracks().forEach(t => t.stop());
+  updateStage();
 }
 
 // Escuta os candidatos ICE do outro lado.
@@ -306,12 +443,21 @@ function cleanup() {
   Object.values(c.timers).forEach(t => { clearTimeout(t); clearInterval(t); });
   c.unsubs.forEach(u => u());
   c.stream.getTracks().forEach(t => t.stop());
+  if (c.screenStream) c.screenStream.getTracks().forEach(t => t.stop());
   c.remote.getTracks().forEach(t => t.stop());
-  if (c.pc) { c.pc.onconnectionstatechange = null; c.pc.close(); }
+  if (c.pc) { c.pc.onconnectionstatechange = null; c.pc.onnegotiationneeded = null; c.pc.close(); }
   $("local-video").srcObject = null;
   $("remote-video").srcObject = null;
+  $("screen-video").srcObject = null;
+  $("stage").classList.remove("has-screen", "nocam");
+  $("c-share").classList.remove("on");
+  $("call-note").classList.add("hidden");
   $("call").classList.add("hidden");
+  $("call").classList.remove("full");
+  document.body.classList.remove("in-call");
+  document.documentElement.style.removeProperty("--call-h");
   setStatus("");
+  announceCallChange();
 }
 
 export async function hangup() {
@@ -331,6 +477,16 @@ export function initCalls() {
   $("c-mic").onclick = () => toggleTrack("audio", $("c-mic"));
   $("c-cam").onclick = () => toggleTrack("video", $("c-cam"));
   $("c-end").onclick = hangup;
+  if (navigator.mediaDevices?.getDisplayMedia) $("c-share").onclick = startShare;
+  else $("c-share").classList.add("hidden");   // celulares em geral não compartilham tela
+  $("c-size").onclick = () => setFull(!$("call").classList.contains("full"));
+  document.addEventListener("keydown", e => {
+    if (e.key === "Escape" && $("call").classList.contains("full")) setFull(false);
+  });
+  // guarda a altura do painel para a lista de amigos não ficar escondida atrás dele
+  new ResizeObserver(() => {
+    document.documentElement.style.setProperty("--call-h", $("call").offsetHeight + "px");
+  }).observe($("call"));
   addEventListener("pagehide", () => { if (call) hangup(); });
 }
 

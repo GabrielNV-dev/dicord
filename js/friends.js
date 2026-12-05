@@ -3,6 +3,7 @@ import { doc, getDoc, setDoc, collection, query, where, onSnapshot, updateDoc, d
   from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
 import { $, avatar, empty, btn } from "./utils.js";
 import { state } from "./state.js";
+import { callPeerUid } from "./call.js";
 
 let reqIn = {}, reqOut = {};   // pedidos recebidos / enviados (por id)
 let unsubs = [];
@@ -12,6 +13,7 @@ const reqId = (from, to) => from + "_" + to;
 
 export function initFriends({ onOpen: open }) {
   onOpen = open;
+  document.addEventListener("callchange", renderLists);   // marca/desmarca "Em chamada"
 
   $("add-form").onsubmit = async ev => {
     ev.preventDefault();
@@ -91,6 +93,12 @@ export function renderLists() {
   friends.forEach(f => {
     const row = makeRow(f.username);
     if (state.current && state.current.uid === f.uid) row.classList.add("on");
+    if (callPeerUid() === f.uid) {
+      const live = document.createElement("span");
+      live.className = "live";
+      live.textContent = "Em chamada";
+      row.append(live);
+    }
     row.onclick = () => onOpen(f);
     fr.append(row);
   });
