@@ -2,6 +2,7 @@ import { $ } from "./utils.js";
 
 const KEY = "papo-theme";
 const THEMES = [
+  { id: "aurora", name: "Aurora" },
   { id: "light", name: "Claro" },
   { id: "ash",   name: "Cinza" },
   { id: "dark",  name: "Escuro" },
@@ -36,7 +37,7 @@ export function initTheme() {
     b.onclick = () => applyTheme(t.id);
     list.append(b);
   });
-  applyTheme(saved() || "dark");
+  applyTheme(saved() || "aurora");
 
   const modal = $("settings");
   const open = () => { modal.classList.remove("hidden"); $("st-close").focus(); };

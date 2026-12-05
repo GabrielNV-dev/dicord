@@ -1,0 +1,122 @@
+/* ==========================================================
+   Visual e animações. "Reduzir movimento" no sistema
+   desliga tudo (regra no fim de base.css).
+   ========================================================== */
+html,body{overflow:hidden}
+#auth{height:100%;overflow:auto;position:relative;z-index:1}
+h2,.word{font-family:Unbounded,Figtree,sans-serif}
+.word{font-weight:800;background:linear-gradient(90deg,#8b6cff,#e15bd0,#ff8a5c,#8b6cff);background-size:300% 100%;-webkit-background-clip:text;background-clip:text;color:transparent;animation:shine 6s linear infinite}
+@keyframes shine{to{background-position:300% 0}}
+
+/* logo */
+.logo{display:block;flex:none}
+.logo.big{width:88px;height:88px;filter:drop-shadow(0 12px 28px rgba(139,108,255,.55));animation:float 4s ease-in-out infinite}
+.logo.small{width:32px;height:32px}
+.logo .dot{animation:blink 1.4s ease-in-out infinite;transform-box:fill-box;transform-origin:center}
+.logo .dot:nth-of-type(2){animation-delay:.18s}
+.logo .dot:nth-of-type(3){animation-delay:.36s}
+@keyframes float{50%{transform:translateY(-8px) rotate(-3deg)}}
+@keyframes blink{0%,60%,100%{transform:none}30%{transform:translateY(-3px)}}
+.brandbar{display:flex;align-items:center;gap:10px;padding:14px 14px 4px;font-size:18px}
+.brand{display:flex;flex-direction:column;align-items:center;margin-bottom:6px}
+.brand h1{margin:12px 0 0;font-size:34px}
+.card p.sub{text-align:center}
+
+#splash{position:fixed;inset:0;z-index:200;display:flex;flex-direction:column;gap:18px;align-items:center;justify-content:center;background:var(--bg);font-size:30px;transition:opacity .45s,visibility .45s}
+#splash.out{opacity:0;visibility:hidden}
+
+/* fundo aurora */
+.aurora{position:fixed;inset:0;overflow:hidden;pointer-events:none;z-index:0}
+.aurora i{position:absolute;width:55vmax;height:55vmax;border-radius:50%;opacity:.32;filter:blur(70px);animation:drift 18s ease-in-out infinite alternate}
+.aurora i:nth-child(1){background:#7c5cff;top:-20vmax;left:-12vmax}
+.aurora i:nth-child(2){background:#e04fc0;bottom:-26vmax;right:-14vmax;animation-delay:-6s}
+.aurora i:nth-child(3){background:#ff8a5c;width:36vmax;height:36vmax;top:35%;left:50%;opacity:.2;animation-delay:-11s}
+@keyframes drift{to{transform:translate(12vmax,8vmax) scale(1.2)}}
+#app:not(.hidden){position:relative;z-index:1}
+
+/* login */
+.card{backdrop-filter:blur(18px);background:color-mix(in srgb,var(--panel) 78%,transparent);border-radius:24px;box-shadow:0 24px 70px rgba(0,0,0,.4);animation:rise .6s cubic-bezier(.2,.9,.25,1.2) both}
+@keyframes rise{from{opacity:0;transform:translateY(26px) scale(.95)}}
+
+/* formas e superfícies */
+button{border-radius:12px;transition:background .15s,transform .15s,filter .15s,box-shadow .2s}
+button:active:not(:disabled){transform:scale(.93)}
+button.primary,.send-btn,.badge{background-image:linear-gradient(135deg,rgba(255,255,255,.18),transparent 55%)}
+button.primary{position:relative;overflow:hidden}
+button.primary:hover,.send-btn:hover{box-shadow:0 6px 20px color-mix(in srgb,var(--accent) 50%,transparent)}
+input,#text{border-radius:14px;transition:border-color .2s,box-shadow .2s}
+input:focus,#text:focus{border-color:var(--accent);box-shadow:0 0 0 4px color-mix(in srgb,var(--accent) 22%,transparent)}
+button.icon svg{transition:transform .25s}
+button.icon:hover svg{transform:scale(1.18) rotate(-8deg)}
+#open-settings:hover svg{transform:rotate(90deg)}
+.msg{border-radius:18px 18px 18px 5px;box-shadow:0 2px 10px rgba(0,0,0,.16)}
+.msg.mine{border-radius:18px 18px 5px 18px}
+#msgs{background-image:radial-gradient(color-mix(in srgb,var(--text) 7%,transparent) 1px,transparent 1px);background-size:22px 22px}
+.modal-card{border-radius:22px}
+.toast,#incoming-call{border-radius:16px}
+.row{border-radius:14px;transition:background .15s,transform .2s}
+.row:hover{transform:translateX(4px)}
+.row.on{box-shadow:inset 3px 0 0 var(--accent)}
+
+/* entradas */
+#friends .row{animation:slide-in .4s ease both}
+#friends .row:nth-child(2){animation-delay:.05s}
+#friends .row:nth-child(3){animation-delay:.1s}
+#friends .row:nth-child(4){animation-delay:.15s}
+#friends .row:nth-child(n+5){animation-delay:.2s}
+@keyframes slide-in{from{opacity:0;transform:translateX(-18px)}}
+.msg.enter{animation:pop-l .38s cubic-bezier(.2,.9,.3,1.35) both;transform-origin:bottom left}
+.msg.mine.enter{animation-name:pop-r;transform-origin:bottom right}
+@keyframes pop-l{from{opacity:0;transform:translate(-20px,14px) scale(.75)}}
+@keyframes pop-r{from{opacity:0;transform:translate(20px,14px) scale(.75)}}
+.msg.flash{animation:flash 1.1s ease}
+@keyframes flash{30%{transform:scale(1.05);box-shadow:0 0 0 5px var(--accent)}}
+.placeholder img{width:72px;height:72px;animation:float 4s ease-in-out infinite}
+#chat-title,#chat-sub{animation:fade .3s}
+@keyframes fade{from{opacity:0}}
+.msg-acts,#emoji-pop,#color-pop,#reply-bar,#edit-bar,#search-bar,#rec-bar{animation:pop-up .2s ease}
+@keyframes pop-up{from{opacity:0;transform:translateY(8px)}}
+.modal:not(.hidden){animation:fade .2s}
+.modal:not(.hidden) .modal-card{animation:rise .35s cubic-bezier(.2,.9,.25,1.2)}
+.reactions button{animation:pop .35s cubic-bezier(.2,.9,.3,1.8)}
+.badge:not(:empty),#to-end b{animation:pop .35s cubic-bezier(.2,.9,.3,1.8)}
+@keyframes pop{from{transform:scale(0)}}
+.send-btn:not(.hidden){animation:spin-in .25s ease}
+@keyframes spin-in{from{transform:scale(.4) rotate(-90deg)}}
+.toast{animation:pop-up .25s ease;transition:opacity .25s,transform .25s}
+.toast.out{opacity:0;transform:translateY(10px)}
+.tick.seen{animation:pop .3s}
+
+/* contínuas */
+.typing{align-self:flex-start;display:flex;gap:5px;padding:13px 15px;border-radius:18px 18px 18px 5px;background:var(--panel2);animation:pop-up .25s}
+.typing i{width:8px;height:8px;border-radius:50%;background:var(--muted);animation:bounce 1.1s ease-in-out infinite}
+.typing i:nth-child(2){animation-delay:.15s}
+.typing i:nth-child(3){animation-delay:.3s}
+@keyframes bounce{30%{transform:translateY(-6px);background:var(--accent)}}
+.dot-on.show{animation:halo 2s infinite}
+@keyframes halo{0%{box-shadow:0 0 0 0 color-mix(in srgb,var(--success) 70%,transparent)}70%,100%{box-shadow:0 0 0 7px transparent}}
+.rec-dot{animation:halo-red 1.2s infinite}
+@keyframes halo-red{0%{box-shadow:0 0 0 0 var(--danger)}100%{box-shadow:0 0 0 10px transparent}}
+.wave i{animation:wave .8s ease-in-out infinite alternate}
+.wave i:nth-child(3n){animation-delay:-.3s}
+.wave i:nth-child(3n+1){animation-delay:-.55s}
+.wave i:nth-child(4n){animation-duration:.55s}
+@keyframes wave{to{height:100%}}
+#incoming-call:not(.hidden){animation:rise .4s,shake 1.8s .4s infinite}
+@keyframes shake{0%,30%,100%{transform:none}5%,15%,25%{transform:translateX(-5px) rotate(-1deg)}10%,20%{transform:translateX(5px) rotate(1deg)}}
+#incoming-call .avatar,#call .stage.novideo .avatar{animation:halo 1.6s infinite}
+
+/* efeitos criados por js/fx.js */
+.ripple{position:absolute;border-radius:50%;background:rgba(255,255,255,.35);transform:scale(0);animation:ripple .6s ease-out forwards;pointer-events:none}
+@keyframes ripple{to{transform:scale(2.4);opacity:0}}
+.particle{position:fixed;z-index:150;font-size:22px;pointer-events:none;animation:fly 1.1s cubic-bezier(.15,.7,.4,1) both}
+@keyframes fly{from{opacity:1;transform:translate(-50%,-50%) scale(.4)}to{opacity:0;transform:translate(calc(-50% + var(--dx)),calc(-50% + var(--dy))) rotate(var(--rot)) scale(1.3)}}
+
+@media(min-width:721px){
+  [data-theme="aurora"] aside{background:color-mix(in srgb,var(--panel) 88%,transparent)}
+}
+@media(max-width:720px){
+  #app.chatting main{animation:from-right .28s ease}
+  @keyframes from-right{from{opacity:.3;transform:translateX(40px)}}
+}
+@media(prefers-reduced-motion:reduce){.aurora i,.logo,.word{animation:none!important}}

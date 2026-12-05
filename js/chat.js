@@ -1,25 +1,41 @@
 import { db } from "./firebase.js";
-import { collection, doc, addDoc, updateDoc, deleteDoc, deleteField, query, orderBy, limit, onSnapshot, serverTimestamp }
+import { collection, doc, addDoc, updateDoc, deleteDoc, deleteField, query, orderBy, limitToLast, onSnapshot, serverTimestamp }
   from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
-import { $, toast } from "./utils.js";
+import { $, avatar, toast, btn, confirmTap, hhmm, dayLabel, clock, safeImage, safeAudio, openModal, closeModal } from "./utils.js";
 import { state } from "./state.js";
-import { renderLists } from "./friends.js";
+import { renderLists, friendList, friendInfo, isTyping } from "./friends.js";
+import { chatId, preview, bumpLast, replaceLast, setTyping, markRead } from "./meta.js";
+import { presenceText } from "./social.js";
+import { compressImage, record, MAX_MEDIA, MAX_AUDIO_S } from "./media.js";
+import { play } from "./notify.js";
+import { burst } from "./fx.js";
 
 const MAX_CHARS = 1000;          // limite do texto puro (igual ao das regras do Firestore)
 const MAX_SEGS = 60;             // limite de trechos formatados por mensagem
 const WINDOW_MS = 15 * 60 * 1000; // prazo para editar/apagar
+const PAGE = 60;                 // mensagens carregadas por vez
 const COLORS = [
   ["Vermelho", "#ed4245"], ["Laranja", "#f0883e"], ["Amarelo", "#fee75c"], ["Verde", "#57f287"],
   ["Verde-água", "#5fd0b8"], ["Azul", "#5ca4ff"], ["Roxo", "#b388ff"], ["Rosa", "#ff73fa"]
 ];
+const REACTIONS = ["👍", "❤️", "😂", "😮", "😢", "🙏"];
+const EMOJIS = ("😀 😄 😁 😆 😅 🤣 😂 🙂 😉 😊 😇 🥰 😍 🤩 😘 😋 😜 🤪 🤗 🤭 🤔 🤨 😐 🙄 😏 😬 😌 😴 🤤 🤒 🤯 🥳 😎 🤓 😕 😟 😮 😳 🥺 😢 😭 😱 😤 😡 🤬 💀 💩 🤡 👻 👽 " +
+  "👍 👎 👌 ✌️ 🤞 🤟 🤙 👈 👉 👆 👇 ✋ 👋 👏 🙌 🤝 🙏 💪 👀 🧠 ❤️ 🧡 💛 💚 💙 💜 🖤 🤍 💔 💕 💯 💥 ✨ 🔥 🎉 🎊 🎁 🎂 ⭐ 🌈 ☀️ 🌙 ⚡ ❄️ 🌹 🌻 🍀 " +
+  "🐶 🐱 🦊 🐻 🐼 🐸 🐵 🦄 🍕 🍔 🍟 🌭 🍿 🍣 🍩 🍫 🍓 🍉 ☕ 🍺 🥤 ⚽ 🏀 🎮 🎧 🎸 🎬 📚 💻 📱 💡 💰 🚗 ✈️ 🚀 🏠 ⏰ ✅ ❌ ❓ ❗").split(" ");
 
 let unsubChat = null;
 let sweepTimer = null;
 let editingId = null;
+let replying = null;             // { id, uid, text }
 let editor;
+let pageSize = PAGE;
+let recorder = null, recTimer = null, recStarting = false;
+let typingAt = 0, typingOff = null;
+let unseen = 0;
 const cache = new Map();         // id -> dados da mensagem exibida
-const chatId = (a, b) => [a, b].sort().join("_");
-const msgsCol = () => collection(db, "chats", chatId(state.me.uid, state.current.uid), "messages");
+const nodes = new Map();         // id -> { el, sig }
+const drafts = new Map();        // uid -> rascunho
+const msgsCol = (other = state.current.uid) => collection(db, "chats", chatId(state.me.uid, other), "messages");
 
 /* ---------- cores ---------- */
 function toHex(v) {
@@ -119,7 +135,13 @@ function fillRich(el, m, forEditor) {
 }
 
 /* ---------- editor ---------- */
-const syncEmpty = () => editor.classList.toggle("is-empty", !editor.textContent && !editor.querySelector("br"));
+function syncEmpty() {
+  const empty = !editor.textContent && !editor.querySelector("br");
+  editor.classList.toggle("is-empty", empty);
+  const showSend = !empty || editingId !== null;
+  $("btn-send").classList.toggle("hidden", !showSend);
+  $("btn-mic").classList.toggle("hidden", showSend);
+}
 
 function updateCount() {
   const n = editor.textContent.length, c = $("count");
@@ -160,14 +182,19 @@ function clearEditor() {
   updateCount();
 }
 
+function loadEditor(m) {
+  editor.innerHTML = "";
+  if (m) fillRich(editor, m, true);
+  syncEmpty();
+  updateCount();
+}
+
 function startEditing(id) {
   const m = cache.get(id);
   if (!m) return;
+  cancelReply();
   editingId = id;
-  editor.innerHTML = "";
-  fillRich(editor, m, true);
-  syncEmpty();
-  updateCount();
+  loadEditor(m);
   $("edit-bar").classList.remove("hidden");
   caretToEnd();
 }
@@ -179,6 +206,63 @@ function stopEditing() {
   clearEditor();
 }
 
+/* ---------- responder ---------- */
+const nameOf = uid => uid === state.me.uid ? "Você" : state.current.username;
+
+function startReply(id) {
+  const m = cache.get(id);
+  if (!m) return;
+  stopEditing();
+  replying = { id, uid: m.uid, text: preview(m) };
+  $("reply-who").textContent = nameOf(m.uid);
+  $("reply-text").textContent = replying.text;
+  $("reply-bar").classList.remove("hidden");
+  caretToEnd();
+}
+
+function cancelReply() {
+  replying = null;
+  $("reply-bar").classList.add("hidden");
+}
+
+/* ---------- digitando ---------- */
+function typing() {
+  const other = state.current?.uid;
+  if (!other || editingId !== null) return;
+  if (!editor.textContent) return stopTyping();
+  if (Date.now() - typingAt > 3000) { typingAt = Date.now(); setTyping(other, true); }
+  clearTimeout(typingOff);
+  typingOff = setTimeout(stopTyping, 4000);
+}
+
+function stopTyping() {
+  clearTimeout(typingOff);
+  if (typingAt && state.current) setTyping(state.current.uid, false);
+  typingAt = 0;
+}
+
+/* ---------- envio ---------- */
+async function post(data, other = state.current.uid) {
+  const full = { uid: state.me.uid, text: "", ...data, createdAt: serverTimestamp() };
+  try {
+    const sending = addDoc(msgsCol(other), full);
+    play("send");
+    await sending;
+    await bumpLast(other, full);
+    return true;
+  } catch (e) {
+    console.warn(e);
+    toast("Não foi possível enviar. Confira se as novas regras do Firestore foram publicadas.");
+    return false;
+  }
+}
+
+function takeReply() {
+  const r = replying;
+  cancelReply();
+  return r ? { replyTo: r } : {};
+}
+
 async function sendMessage() {
   if (!state.current) return;
   const { text, rich } = serialize(editor);
@@ -186,14 +270,17 @@ async function sendMessage() {
   if (text.length > MAX_CHARS) return toast("A mensagem passa de " + MAX_CHARS + " caracteres.");
   let richOk = rich;
   if (rich && rich.length > MAX_SEGS) { richOk = null; toast("Formatação simplificada: havia trechos demais."); }
+  $("emoji-pop").classList.add("hidden");
 
   if (editingId !== null) {
-    const id = editingId;
+    const id = editingId, other = state.current.uid;
+    const isLast = [...cache.keys()].pop() === id, old = cache.get(id);
     stopEditing();
     try {
       await updateDoc(doc(msgsCol(), id), {
         text, rich: richOk || deleteField(), editedAt: serverTimestamp()
       });
+      if (isLast) replaceLast(other, preview({ ...old, text }));
     } catch (e) {
       console.warn(e);
       toast("Não foi possível editar. O prazo de 15 minutos pode ter acabado.");
@@ -201,11 +288,60 @@ async function sendMessage() {
     return;
   }
 
+  stopTyping();
   clearEditor();
-  const data = { uid: state.me.uid, text, createdAt: serverTimestamp() };
-  if (richOk) data.rich = richOk;
-  try { await addDoc(msgsCol(), data); }
-  catch (e) { console.warn(e); toast("Não foi possível enviar a mensagem."); }
+  if (/^(parabéns|parabens|feliz aniversário)/i.test(text)) burst("🎉");
+  await post({ text, ...(richOk ? { rich: richOk } : {}), ...takeReply() });
+}
+
+async function sendImage(file) {
+  if (!file || !state.current) return;
+  if (!file.type.startsWith("image/")) return toast("Escolha um arquivo de imagem.");
+  const other = state.current.uid;
+  let image;
+  try { image = await compressImage(file); }
+  catch (e) { return toast("Não foi possível preparar essa imagem."); }
+  if (state.current?.uid !== other) return;
+  const { text } = serialize(editor);
+  clearEditor();
+  await post({ image, text: text.slice(0, MAX_CHARS), ...takeReply() });
+}
+
+/* ---------- áudio ---------- */
+async function startRecording() {
+  if (recorder || recStarting || !state.current) return;
+  if (!navigator.mediaDevices?.getUserMedia || !window.MediaRecorder) return toast("Este navegador não grava áudio (use HTTPS ou localhost).");
+  const other = state.current.uid;
+  recStarting = true;
+  let r;
+  try { r = await record(); }
+  catch (e) { return toast("Não foi possível acessar o microfone."); }
+  finally { recStarting = false; }
+  if (state.current?.uid !== other) return r.cancel();
+  recorder = r;
+  const t0 = Date.now();
+  $("rec-time").textContent = "0:00";
+  $("rec-bar").classList.remove("hidden");
+  $("send").classList.add("recording");
+  recTimer = setInterval(() => {
+    const s = (Date.now() - t0) / 1000;
+    $("rec-time").textContent = clock(s);
+    if (s >= MAX_AUDIO_S) finishRecording(true);
+  }, 250);
+}
+
+async function finishRecording(send) {
+  const r = recorder;
+  if (!r) return;
+  recorder = null;
+  clearInterval(recTimer);
+  $("rec-bar").classList.add("hidden");
+  $("send").classList.remove("recording");
+  if (!send) return r.cancel();
+  const other = state.current.uid, extra = takeReply();
+  const { audio, dur } = await r.stop();
+  if (audio.length > MAX_MEDIA) return toast("O áudio ficou grande demais. Grave um mais curto.");
+  await post({ audio, dur, ...extra }, other);
 }
 
 function buildColorPop() {
@@ -226,6 +362,45 @@ function buildColorPop() {
   d.dataset.color = "default";
   d.textContent = "Cor padrão";
   pop.append(d);
+}
+
+function insertEmoji(e) {
+  editor.focus();
+  const sel = getSelection();
+  if (!sel.anchorNode || !editor.contains(sel.anchorNode)) caretToEnd();
+  if (editor.textContent.length + e.length <= MAX_CHARS) document.execCommand("insertText", false, e);
+}
+
+function runSearch() {
+  const term = $("msg-search").value.trim().toLocaleLowerCase("pt-BR");
+  let n = 0, last = null;
+  nodes.forEach(({ el }, id) => {
+    const hit = !!term && (cache.get(id)?.text || "").toLocaleLowerCase("pt-BR").includes(term);
+    el.classList.toggle("hit", hit);
+    el.classList.toggle("dim", !!term && !hit);
+    if (hit) { n++; last = el; }
+  });
+  $("search-count").textContent = term ? n + (n === 1 ? " resultado" : " resultados") : "";
+  return last;
+}
+
+function closeSearch() {
+  $("search-bar").classList.add("hidden");
+  $("msg-search").value = "";
+  runSearch();
+}
+
+const atBottom = () => { const b = $("msgs"); return b.scrollHeight - b.scrollTop - b.clientHeight < 80; };
+function toEnd(smooth) {
+  const b = $("msgs");
+  b.scrollTo({ top: b.scrollHeight, behavior: smooth ? "smooth" : "auto" });
+}
+function syncToEnd() {
+  const end = atBottom();
+  if (end) unseen = 0;
+  $("to-end").classList.toggle("hidden", end || !state.current);
+  $("to-end-n").textContent = unseen;
+  $("to-end-n").classList.toggle("hidden", !unseen);
 }
 
 export function initChat() {
@@ -255,49 +430,147 @@ export function initChat() {
       $("fmt-color").setAttribute("aria-expanded", String(open));
     }
   });
-  document.addEventListener("click", e => { if (!e.target.closest(".fmt-wrap")) closePop(); });
   document.addEventListener("selectionchange", refreshActive);
+
+  const emoji = $("emoji-pop");
+  EMOJIS.forEach(e => emoji.append(btn(e, "", () => insertEmoji(e))));
+  emoji.addEventListener("mousedown", e => e.preventDefault());
+  $("btn-emoji").onclick = () => emoji.classList.toggle("hidden");
+  document.addEventListener("click", e => {
+    if (!e.target.closest(".fmt-wrap")) closePop();
+    if (!e.target.closest("#emoji-pop, #btn-emoji")) emoji.classList.add("hidden");
+    if (!e.target.closest(".msg")) document.querySelectorAll(".msg.show-acts").forEach(m => m.classList.remove("show-acts"));
+  });
+
+  $("btn-image").onclick = () => $("file-image").click();
+  $("file-image").onchange = e => { sendImage(e.target.files[0]); e.target.value = ""; };
+  $("btn-mic").onclick = startRecording;
+  $("rec-cancel").onclick = () => finishRecording(false);
+  $("rec-send").onclick = () => finishRecording(true);
+
+  // arrastar uma foto para a conversa
+  const main = document.querySelector("main");
+  main.addEventListener("dragover", e => {
+    if (!state.current || !e.dataTransfer.types.includes("Files")) return;
+    e.preventDefault(); main.classList.add("drop");
+  });
+  main.addEventListener("dragleave", e => { if (!main.contains(e.relatedTarget)) main.classList.remove("drop"); });
+  main.addEventListener("drop", e => {
+    main.classList.remove("drop");
+    if (!state.current || !e.dataTransfer.files.length) return;
+    e.preventDefault(); sendImage(e.dataTransfer.files[0]);
+  });
 
   editor.addEventListener("focus", () => document.execCommand("styleWithCSS", false, true));
   editor.addEventListener("input", e => {
     if (!editor.textContent && e.inputType && e.inputType.startsWith("delete")) editor.innerHTML = "";
     syncEmpty();
     updateCount();
+    typing();
   });
   editor.addEventListener("beforeinput", e => {
     if (e.inputType.startsWith("insert") && editor.textContent.length + (e.data ? e.data.length : 1) > MAX_CHARS) e.preventDefault();
   });
-  // cola sempre como texto puro (sem trazer HTML/estilos de fora)
+  // cola sempre como texto puro (sem trazer HTML/estilos de fora); imagem colada é enviada
   editor.addEventListener("paste", e => {
     e.preventDefault();
+    const file = [...e.clipboardData.files].find(f => f.type.startsWith("image/"));
+    if (file) return sendImage(file);
     const room = MAX_CHARS - editor.textContent.length;
     const t = (e.clipboardData.getData("text/plain") || "").slice(0, Math.max(0, room));
     if (t) document.execCommand("insertText", false, t);
   });
   editor.addEventListener("keydown", e => {
     if (e.key === "Enter" && !e.shiftKey && !e.isComposing) { e.preventDefault(); sendMessage(); }
-    else if (e.key === "Escape" && editingId !== null) stopEditing();
+    else if (e.key === "Escape") { stopEditing(); cancelReply(); }
   });
 
   $("send").onsubmit = ev => { ev.preventDefault(); sendMessage(); };
   $("edit-cancel").onclick = () => { stopEditing(); editor.focus(); };
-  $("back").onclick = () => $("app").classList.remove("chatting");
+  $("reply-cancel").onclick = () => { cancelReply(); editor.focus(); };
+  $("back").onclick = () => closeChat();
+
+  $("btn-search").onclick = () => { $("search-bar").classList.remove("hidden"); $("msg-search").focus(); };
+  $("search-close").onclick = closeSearch;
+  $("msg-search").oninput = () => runSearch()?.scrollIntoView({ block: "center" });
+  $("msg-search").onkeydown = e => { if (e.key === "Escape") closeSearch(); };
+
+  $("msgs").addEventListener("scroll", () => { syncToEnd(); if (atBottom()) readIfVisible(); });
+  $("to-end").onclick = () => toEnd(true);
+
+  document.addEventListener("friendchange", e => {
+    if (state.current && e.detail === state.current.uid) { paintHeader(); paintTicks(); paintTyping(); readIfVisible(); }
+  });
+  document.addEventListener("visibilitychange", readIfVisible);
+  syncEmpty();
+}
+
+/* ---------- topo, leitura e "digitando" ---------- */
+function paintHeader() {
+  const f = state.current, w = friendInfo(f.uid);
+  $("chat-title").textContent = f.username;
+  avatar($("peer-av"), f.username, w?.user?.photo);
+  const t = isTyping(w?.meta, f.uid);
+  $("chat-sub").textContent = t ? "digitando…" : presenceText(w?.user);
+  $("chat-sub").classList.toggle("live", t || $("chat-sub").textContent === "online");
+}
+
+let typingHide = null;
+function paintTyping() {
+  const on = isTyping(friendInfo(state.current.uid)?.meta, state.current.uid);
+  const box = $("msgs");
+  let el = box.querySelector(".typing");
+  clearTimeout(typingHide);
+  if (!on) return el?.remove();
+  const end = atBottom();
+  if (!el) {
+    el = document.createElement("div");
+    el.className = "typing";
+    el.setAttribute("aria-label", "digitando");
+    el.innerHTML = "<i></i><i></i><i></i>";
+  }
+  box.append(el);
+  if (end) toEnd();
+  typingHide = setTimeout(() => { if (state.current) { paintTyping(); paintHeader(); renderLists(); } }, 8200);
+}
+
+function paintTicks() {
+  const meta = friendInfo(state.current.uid)?.meta;
+  const read = state.me.receipts === false ? 0 : meta?.read?.[state.current.uid]?.toMillis?.() || 0;
+  nodes.forEach(({ el }, id) => {
+    const m = cache.get(id), tick = el.querySelector(".tick");
+    if (!m || !tick) return;
+    const sent = !!m.createdAt && !m.pending;
+    const seen = sent && read >= m.createdAt.toMillis();
+    tick.textContent = !sent ? "🕓" : seen ? "✓✓" : "✓";
+    tick.classList.toggle("seen", seen);
+    tick.title = !sent ? "Enviando" : seen ? "Lida" : "Enviada";
+  });
+}
+
+// marca como lida só se a conversa está visível e há algo novo
+let readBusy = false;
+async function readIfVisible() {
+  const f = state.current;
+  if (!f || document.hidden || readBusy || !atBottom()) return;
+  const meta = friendInfo(f.uid)?.meta;
+  if (!meta?.unread?.[state.me.uid]) return;
+  readBusy = true;
+  await markRead(f.uid);
+  readBusy = false;
 }
 
 /* ---------- lista de mensagens ---------- */
 function placeholder(text) {
   const p = document.createElement("div");
   p.className = "placeholder";
-  p.textContent = text;
+  const img = document.createElement("img");
+  img.src = "assets/logo.svg";
+  img.alt = "";
+  const t = document.createElement("p");
+  t.textContent = text;
+  p.append(img, t);
   return p;
-}
-
-function actBtn(label, fn) {
-  const b = document.createElement("button");
-  b.type = "button";
-  b.textContent = label;
-  b.onclick = e => { e.stopPropagation(); fn(b); };
-  return b;
 }
 
 async function copyText(text) {
@@ -307,38 +580,158 @@ async function copyText(text) {
 
 function removeMessage(id) {
   if (editingId === id) stopEditing();
-  deleteDoc(doc(msgsCol(), id)).catch(e => {
+  const other = state.current.uid, isLast = [...cache.keys()].pop() === id;
+  deleteDoc(doc(msgsCol(), id)).then(() => { if (isLast) replaceLast(other, "🚫 Mensagem apagada"); }).catch(e => {
     console.warn(e);
     toast("Não foi possível apagar. Só dá para apagar em até 15 minutos.");
   });
 }
 
-function makeActions(id, m, mine, createdMs) {
+function react(id, emoji, at) {
+  const m = cache.get(id);
+  if (!m) return;
+  const same = m.reactions?.[state.me.uid] === emoji;
+  if (!same && at) { const r = at.getBoundingClientRect(); burst(emoji, r.x + r.width / 2, r.y, 7); }
+  updateDoc(doc(msgsCol(), id), { ["reactions." + state.me.uid]: same ? deleteField() : emoji })
+    .catch(e => { console.warn(e); toast("Não foi possível reagir."); });
+}
+
+function forward(m) {
+  const list = $("fw-list");
+  list.replaceChildren();
+  friendList().sort((a, b) => a.username.localeCompare(b.username)).forEach(f => {
+    list.append(btn(f.username, "wide", async () => {
+      closeModal("forward");
+      const data = { text: m.text || "", forwarded: true };
+      for (const k of ["rich", "image", "audio", "dur"]) if (m[k] !== undefined) data[k] = m[k];
+      if (await post(data, f.uid)) toast("Encaminhada para " + f.username + ".", 2500);
+    }));
+  });
+  openModal("forward");
+}
+
+function makeActions(el, id, m, mine, createdMs) {
   const acts = document.createElement("div");
   acts.className = "msg-acts";
-  acts.append(actBtn("Copiar", () => copyText(m.text)));
+  const reacts = document.createElement("div");
+  reacts.className = "quick";
+  REACTIONS.forEach(e => reacts.append(btn(e, "", b => { react(id, e, b); el.classList.remove("show-acts"); })));
+  const row = document.createElement("div");
+  row.className = "cmds";
+  row.append(btn("Responder", "", () => startReply(id)), btn("Encaminhar", "", () => forward(cache.get(id))));
+  if (m.text) row.append(btn("Copiar", "", () => copyText(cache.get(id).text)));
   if (mine && createdMs && Date.now() - createdMs < WINDOW_MS) {
-    const ed = actBtn("Editar", () => startEditing(id));
-    const del = actBtn("Apagar", b => {
-      if (!b.dataset.sure) {               // primeiro toque pede confirmação
-        b.dataset.sure = "1";
-        b.textContent = "Confirmar?";
-        b.classList.add("sure");
-        setTimeout(() => {
-          if (!b.isConnected) return;
-          delete b.dataset.sure;
-          b.textContent = "Apagar";
-          b.classList.remove("sure");
-        }, 3000);
-        return;
-      }
-      removeMessage(id);
-    });
-    ed.classList.add("act-own");
-    del.classList.add("act-own");
-    acts.append(ed, del);
+    if (!m.audio && !m.forwarded) row.append(btn("Editar", "act-own", () => startEditing(id)));
+    row.append(btn("Apagar", "act-own", b => confirmTap(b, () => removeMessage(id))));
   }
+  acts.append(reacts, row);
   return acts;
+}
+
+// transforma endereços http(s) em links, preservando a formatação
+function linkify(root) {
+  root.querySelectorAll("span").forEach(sp => {
+    const parts = sp.textContent.split(/(https?:\/\/[^\s<>"]+)/g);
+    if (parts.length < 2) return;
+    sp.replaceChildren(...parts.map((p, i) => {
+      if (!(i % 2)) return document.createTextNode(p);
+      const a = document.createElement("a");
+      a.href = a.textContent = p;
+      a.target = "_blank";
+      a.rel = "noopener noreferrer";
+      return a;
+    }));
+  });
+}
+
+const bigEmoji = t => /^(?:\p{Extended_Pictographic}|\uFE0F|\u200D|\s){1,8}$/u.test(t) && [...t.replace(/[\uFE0F\u200D\s]/g, "")].length <= 3;
+
+function audioPlayer(m) {
+  const a = document.createElement("audio");
+  a.controls = true;
+  a.preload = "metadata";
+  a.src = m.audio;
+  const box = document.createElement("div");
+  box.className = "voice";
+  const d = document.createElement("small");
+  d.textContent = "🎤 " + clock(+m.dur || 0);
+  box.append(a, d);
+  return box;
+}
+
+function fillMessage(el, id, m) {
+  const mine = m.uid === state.me.uid;
+  const createdMs = m.createdAt ? m.createdAt.toMillis() : 0;
+  el.replaceChildren();
+  if (m.forwarded) {
+    const f = document.createElement("small");
+    f.className = "fwd";
+    f.textContent = "↪ Encaminhada";
+    el.append(f);
+  }
+  if (m.replyTo && typeof m.replyTo.text === "string") {
+    const q = document.createElement("button");
+    q.type = "button";
+    q.className = "quote";
+    const who = document.createElement("b"), txt = document.createElement("span");
+    who.textContent = nameOf(m.replyTo.uid);
+    txt.textContent = m.replyTo.text;
+    q.append(who, txt);
+    q.onclick = e => {
+      e.stopPropagation();
+      const target = nodes.get(m.replyTo.id)?.el;
+      if (!target) return toast("A mensagem original não está carregada.");
+      target.scrollIntoView({ block: "center", behavior: "smooth" });
+      target.classList.remove("flash"); void target.offsetWidth; target.classList.add("flash");
+    };
+    el.append(q);
+  }
+  if (safeImage(m.image)) {
+    const img = document.createElement("img");
+    img.className = "photo";
+    img.alt = "Foto";
+    const end = atBottom();
+    img.onload = () => { if (end) toEnd(); };
+    img.src = m.image;
+    img.onclick = e => {
+      e.stopPropagation();
+      $("viewer-img").src = $("viewer-save").href = m.image;
+      openModal("viewer");
+    };
+    el.append(img);
+  }
+  if (safeAudio(m.audio)) el.append(audioPlayer(m));
+  const text = typeof m.text === "string" ? m.text : "";
+  el.classList.toggle("emoji-only", !!text && !m.image && !m.replyTo && bigEmoji(text));
+  if (text) {
+    const body = document.createElement("div");
+    body.className = "body";
+    fillRich(body, m, false);
+    linkify(body);
+    body.querySelectorAll("a").forEach(a => a.onclick = e => e.stopPropagation());
+    el.append(body);
+  }
+  const meta = document.createElement("div");
+  meta.className = "meta";
+  const t = document.createElement("time");
+  t.textContent = (m.createdAt ? hhmm(m.createdAt.toDate()) : "enviando…") + (m.editedAt ? " · editada" : "");
+  meta.append(t);
+  if (mine) { const tick = document.createElement("span"); tick.className = "tick"; meta.append(tick); }
+  el.append(meta);
+
+  const counts = {};
+  Object.values(m.reactions || {}).forEach(e => { if (REACTIONS.includes(e)) counts[e] = (counts[e] || 0) + 1; });
+  el.classList.toggle("reacted", !!Object.keys(counts).length);
+  if (Object.keys(counts).length) {
+    const box = document.createElement("div");
+    box.className = "reactions";
+    Object.entries(counts).forEach(([e, n]) =>
+      box.append(btn(n > 1 ? e + " " + n : e, m.reactions[state.me.uid] === e ? "own" : "", b => react(id, e, b))));
+    el.append(box);
+  }
+  if (m.createdAt) el.append(makeActions(el, id, m, mine, createdMs));
+  if (mine && createdMs && Date.now() - createdMs < WINDOW_MS) el.dataset.exp = String(createdMs + WINDOW_MS);
+  else delete el.dataset.exp;
 }
 
 // some com Editar/Apagar quando o prazo de 15 minutos termina
@@ -352,63 +745,132 @@ function sweepExpired() {
   });
 }
 
-export function openChat(friend) {
-  const me = state.me;
-  if (state.current && state.current.uid !== friend.uid) stopEditing();
-  state.current = friend;
-  $("app").classList.add("chatting");
-  $("chat-title").textContent = friend.username;
-  $("send").classList.remove("hidden");
-  $("call-btns").classList.remove("hidden");
-  $("msgs").innerHTML = "";
-  renderLists();
-  if (unsubChat) unsubChat();
-  clearInterval(sweepTimer);
-  sweepTimer = setInterval(sweepExpired, 15000);
-  const q = query(msgsCol(), orderBy("createdAt", "asc"), limit(200));
-  unsubChat = onSnapshot(q, snap => {
-    const box = $("msgs");
-    const atEnd = box.scrollHeight - box.scrollTop - box.clientHeight < 80;
-    box.innerHTML = "";
-    cache.clear();
-    if (snap.empty) box.append(placeholder("Nenhuma mensagem ainda. Diga oi para " + friend.username + "."));
-    snap.forEach(d => {
-      const m = d.data();
-      cache.set(d.id, m);
-      const mine = m.uid === me.uid;
-      const createdMs = m.createdAt ? m.createdAt.toMillis() : 0;
+// Só cria/atualiza o que mudou: as animações de entrada rodam uma vez só.
+function render(snap, first) {
+  const box = $("msgs");
+  const end = first || atBottom();
+  const fromHeight = box.scrollHeight, fromTop = box.scrollTop;
+  const wasKnown = new Set(nodes.keys());
+  const lastKnown = [...cache.values()].pop()?.createdAt?.toMillis?.() || 0;
+  cache.clear();
+  const children = [];
+  let day = "", sentByMe = false;
+
+  if (snap.size >= pageSize) {
+    children.push(btn("Carregar mensagens anteriores", "more", () => { pageSize += PAGE; listen(); }));
+  }
+  snap.forEach(d => {
+    const m = d.data({ serverTimestamps: "none" });
+    m.pending = d.metadata.hasPendingWrites && !m.createdAt;
+    cache.set(d.id, m);
+    const date = m.createdAt ? m.createdAt.toDate() : new Date();
+    const label = dayLabel(date);
+    if (label !== day) {
+      day = label;
+      const sep = document.createElement("div");
+      sep.className = "day";
+      sep.textContent = label;
+      children.push(sep);
+    }
+    const mine = m.uid === state.me.uid;
+    let n = nodes.get(d.id);
+    if (!n) {
       const el = document.createElement("div");
-      el.className = "msg" + (mine ? " mine" : "");
+      const isNew = !first && (!m.createdAt || m.createdAt.toMillis() >= lastKnown);
+      el.className = "msg" + (mine ? " mine" : "") + (isNew ? " enter" : "");
       el.tabIndex = 0;
       el.dataset.id = d.id;
-      if (mine && createdMs) el.dataset.exp = String(createdMs + WINDOW_MS);
-      const body = document.createElement("div");
-      body.className = "body";
-      fillRich(body, m, false);
-      const t = document.createElement("time");
-      t.textContent = (m.createdAt ? m.createdAt.toDate().toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit" }) : "enviando…")
-        + (m.editedAt ? " · editada" : "");
-      el.append(body, t);
-      if (m.createdAt) el.append(makeActions(d.id, m, mine, createdMs));
-      el.onclick = () => el.classList.toggle("show-acts");   // no celular não há hover
-      box.append(el);
-    });
-    if (editingId !== null && !cache.has(editingId)) stopEditing();   // a mensagem foi apagada
-    if (atEnd || snap.metadata.hasPendingWrites) box.scrollTop = box.scrollHeight;
+      el.onclick = e => { if (!e.target.closest("button, a, audio, img")) el.classList.toggle("show-acts"); };   // no celular não há hover
+      el.addEventListener("dblclick", () => { if (cache.get(d.id)?.uid !== state.me.uid) react(d.id, "❤️", el); });
+      n = { el, sig: "" };
+      nodes.set(d.id, n);
+      if (isNew && !wasKnown.has(d.id)) { if (mine) sentByMe = true; else unseen++; }
+    }
+    const sig = JSON.stringify([m.text, m.rich, m.reactions, m.editedAt?.toMillis?.(), m.createdAt?.toMillis?.()]);
+    if (sig !== n.sig) { n.sig = sig; fillMessage(n.el, d.id, m); }
+    children.push(n.el);
   });
-  editor.focus();
+  nodes.forEach((n, id) => { if (!cache.has(id)) { n.el.remove(); nodes.delete(id); } });
+  if (!cache.size) children.push(placeholder("Nenhuma mensagem ainda. Diga oi para " + state.current.username + "."));
+
+  // sincroniza sem recriar nós que já estão no lugar (não interrompe áudio tocando)
+  const wanted = new Set(children);
+  [...box.children].forEach(c => { if (!wanted.has(c)) c.remove(); });
+  children.forEach((c, i) => { if (box.children[i] !== c) box.insertBefore(c, box.children[i] || null); });
+
+  if (editingId !== null && !cache.has(editingId)) stopEditing();   // a mensagem foi apagada
+  paintTicks();
+  paintTyping();
+  if ($("msg-search").value) runSearch();
+  if (end || sentByMe) toEnd(!first);
+  else if (box.scrollHeight !== fromHeight && !unseen) box.scrollTop = fromTop + box.scrollHeight - fromHeight;
+  syncToEnd();
+  if (end) setTimeout(readIfVisible, 100);
 }
 
-export function closeChat() {
+function listen() {
+  if (unsubChat) unsubChat();
+  let first = !nodes.size;
+  const q = query(msgsCol(), orderBy("createdAt", "asc"), limitToLast(pageSize));
+  unsubChat = onSnapshot(q, snap => { render(snap, first); first = false; }, e => {
+    console.warn(e);
+    toast("Não foi possível carregar a conversa.");
+  });
+}
+
+// guarda o rascunho e limpa tudo o que pertence à conversa aberta
+function leaveCurrent() {
+  if (!state.current) return;
+  finishRecording(false);
+  stopTyping();
+  stopEditing();
+  cancelReply();
+  const { text, rich } = serialize(editor);
+  if (text) drafts.set(state.current.uid, { text, rich });
+  else drafts.delete(state.current.uid);
+  clearTimeout(typingHide);
   if (unsubChat) unsubChat();
   unsubChat = null;
   clearInterval(sweepTimer);
-  stopEditing();
-  clearEditor();
   cache.clear();
+  nodes.clear();
+  unseen = 0;
+  pageSize = PAGE;
+  closeSearch();
+  $("emoji-pop").classList.add("hidden");
+}
+
+export function openChat(friend) {
+  $("app").classList.add("chatting");
+  if (state.current?.uid === friend.uid) return editor.focus();
+  leaveCurrent();
+  state.current = friend;
+  $("send").classList.remove("hidden");
+  $("call-btns").classList.remove("hidden");
+  $("peer-av").classList.remove("hidden");
+  $("peer-info").disabled = false;
+  $("msgs").replaceChildren();
+  paintHeader();
+  loadEditor(drafts.get(friend.uid));
+  renderLists();
+  sweepTimer = setInterval(sweepExpired, 15000);
+  listen();
+  editor.focus();
+}
+
+export function closeChat(forgetDrafts) {
+  leaveCurrent();
+  if (forgetDrafts === true) drafts.clear();
+  clearEditor();
   state.current = null;
+  $("app").classList.remove("chatting");
   $("chat-title").textContent = "Conversas";
+  $("chat-sub").textContent = "";
   $("send").classList.add("hidden");
   $("call-btns").classList.add("hidden");
+  $("to-end").classList.add("hidden");
+  $("peer-av").classList.add("hidden");
+  $("peer-info").disabled = true;
   $("msgs").replaceChildren(placeholder("Escolha um amigo na lista para abrir a conversa, ou envie um pedido de amizade pelo nome de usuário."));
+  renderLists();
 }

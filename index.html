@@ -1,24 +1,45 @@
 <!DOCTYPE html>
-<html lang="pt-BR" data-theme="dark">
+<html lang="pt-BR" data-theme="aurora">
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Papo</title>
+<link rel="icon" href="assets/logo.svg" type="image/svg+xml">
+<meta name="theme-color" content="#14112a">
 <link rel="preconnect" href="https://fonts.googleapis.com">
-<link href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;500;700&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;500;700&family=Unbounded:wght@600;800&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="css/themes.css">
 <link rel="stylesheet" href="css/base.css">
 <link rel="stylesheet" href="css/layout.css">
 <link rel="stylesheet" href="css/call.css">
+<link rel="stylesheet" href="css/chat.css">
+<link rel="stylesheet" href="css/fx.css">
 <!-- aplica o tema salvo antes da página aparecer (evita piscar) -->
 <script src="js/theme-init.js"></script>
 </head>
 <body>
 
+<div class="aurora" aria-hidden="true"><i></i><i></i><i></i></div>
+<div id="splash" aria-hidden="true"><svg class="logo big" aria-hidden="true" viewBox="0 0 64 64">
+  <defs><linearGradient id="gs" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#7c5cff"/><stop offset=".55" stop-color="#d44fd0"/><stop offset="1" stop-color="#ff8a5c"/></linearGradient></defs>
+  <rect width="64" height="64" rx="18" fill="url(#gs)"/>
+  <path d="M27 13c-9.4 0-17 6.5-17 14.5 0 4.1 2 7.800 5.200 10.400L14 46l8.600-4.600c1.400.4 2.900.6 4.400.6 9.4 0 17-6.500 17-14.500S36.400 13 27 13z" fill="#fff" opacity=".45"/>
+  <path d="M36 22c-9.9 0-18 6.7-18 15s8.100 15 18 15c1.700 0 3.300-.2 4.800-.6L51 56l-2-8.800c3.100-2.700 5-6.300 5-10.200 0-8.300-8.100-15-18-15z" fill="#fff"/>
+  <circle class="dot" cx="28.500" cy="37" r="2.800" fill="#7c5cff"/><circle class="dot" cx="36" cy="37" r="2.800" fill="#c452d6"/><circle class="dot" cx="43.500" cy="37" r="2.800" fill="#ff7a6b"/>
+</svg>
+<span class="word">Papo</span></div>
+
 <!-- LOGIN / CADASTRO -->
 <div id="auth">
   <div class="card">
-    <h1>Papo</h1>
+    <div class="brand"><svg class="logo big" aria-hidden="true" viewBox="0 0 64 64">
+  <defs><linearGradient id="ga" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#7c5cff"/><stop offset=".55" stop-color="#d44fd0"/><stop offset="1" stop-color="#ff8a5c"/></linearGradient></defs>
+  <rect width="64" height="64" rx="18" fill="url(#ga)"/>
+  <path d="M27 13c-9.4 0-17 6.5-17 14.5 0 4.1 2 7.800 5.200 10.400L14 46l8.600-4.600c1.400.4 2.900.6 4.400.6 9.4 0 17-6.500 17-14.500S36.400 13 27 13z" fill="#fff" opacity=".45"/>
+  <path d="M36 22c-9.9 0-18 6.7-18 15s8.100 15 18 15c1.700 0 3.300-.2 4.800-.6L51 56l-2-8.800c3.100-2.700 5-6.300 5-10.200 0-8.300-8.100-15-18-15z" fill="#fff"/>
+  <circle class="dot" cx="28.500" cy="37" r="2.800" fill="#7c5cff"/><circle class="dot" cx="36" cy="37" r="2.800" fill="#c452d6"/><circle class="dot" cx="43.500" cy="37" r="2.800" fill="#ff7a6b"/>
+</svg>
+<h1 class="word">Papo</h1></div>
     <p class="sub" id="auth-sub">Entre para falar com seus amigos.</p>
     <form id="auth-form">
       <div id="f-user" class="hidden">
@@ -28,7 +49,11 @@
       <label for="email">E-mail</label>
       <input id="email" type="email" autocomplete="email" required>
       <label for="pass">Senha</label>
-      <input id="pass" type="password" autocomplete="current-password" minlength="6" required>
+      <div class="pass-wrap">
+        <input id="pass" type="password" autocomplete="current-password" minlength="6" required>
+        <button type="button" class="link" id="pass-show" aria-pressed="false">Mostrar</button>
+      </div>
+      <button type="button" class="link forgot" id="forgot">Esqueci minha senha</button>
       <button class="primary go" id="auth-btn">Entrar</button>
       <p class="err" id="auth-err" role="alert"></p>
     </form>
@@ -39,8 +64,16 @@
 <!-- APLICATIVO -->
 <div id="app" class="hidden">
   <aside>
+    <div class="brandbar"><svg class="logo small" aria-hidden="true" viewBox="0 0 64 64">
+  <defs><linearGradient id="gb" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#7c5cff"/><stop offset=".55" stop-color="#d44fd0"/><stop offset="1" stop-color="#ff8a5c"/></linearGradient></defs>
+  <rect width="64" height="64" rx="18" fill="url(#gb)"/>
+  <path d="M27 13c-9.4 0-17 6.5-17 14.5 0 4.1 2 7.800 5.200 10.400L14 46l8.600-4.600c1.400.4 2.900.6 4.400.6 9.4 0 17-6.500 17-14.500S36.400 13 27 13z" fill="#fff" opacity=".45"/>
+  <path d="M36 22c-9.9 0-18 6.7-18 15s8.100 15 18 15c1.700 0 3.300-.2 4.800-.6L51 56l-2-8.800c3.100-2.700 5-6.300 5-10.200 0-8.300-8.100-15-18-15z" fill="#fff"/>
+  <circle class="dot" cx="28.500" cy="37" r="2.800" fill="#7c5cff"/><circle class="dot" cx="36" cy="37" r="2.800" fill="#c452d6"/><circle class="dot" cx="43.500" cy="37" r="2.800" fill="#ff7a6b"/>
+</svg>
+<span class="word">Papo</span></div>
     <div class="me">
-      <div class="avatar" id="me-av"></div>
+      <button type="button" class="av-btn" id="open-profile" title="Meu perfil" aria-label="Meu perfil"><span class="avatar" id="me-av"></span></button>
       <b id="me-name"></b>
       <button class="icon" id="open-settings" type="button" aria-label="Aparência" title="Aparência">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.9l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.9-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.9.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.9 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.9l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.9.3h0a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5h0a1.7 1.7 0 0 0 1.9-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.9v0a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg>
@@ -49,22 +82,27 @@
     </div>
     <div class="add">
       <form id="add-form">
-        <input id="add-user" placeholder="Adicionar amigo pelo usuário" aria-label="Nome de usuário do amigo">
+        <input id="add-user" placeholder="Novo amigo (usuário)" aria-label="Nome de usuário do amigo">
         <button class="primary">Enviar</button>
       </form>
       <small id="add-msg" role="status"></small>
     </div>
+    <div class="search-box"><input id="friend-search" type="search" placeholder="Buscar conversa" aria-label="Buscar conversa"></div>
     <div class="lists">
-      <h3>Pedidos recebidos</h3><div id="incoming"></div>
-      <h3>Pedidos enviados</h3><div id="outgoing"></div>
-      <h3>Amigos</h3><div id="friends"></div>
+      <h3 class="req">Pedidos recebidos</h3><div id="incoming" class="req"></div>
+      <h3 class="req">Pedidos enviados</h3><div id="outgoing" class="req"></div>
+      <h3>Conversas</h3><div id="friends"></div>
     </div>
   </aside>
   <main>
     <div class="head">
       <button class="back" id="back">Voltar</button>
-      <span id="chat-title">Conversas</span>
+      <button type="button" class="peer-btn" id="peer-info" disabled>
+        <span class="avatar hidden" id="peer-av"></span>
+        <span class="peer-text"><span id="chat-title">Conversas</span><small id="chat-sub" aria-live="polite"></small></span>
+      </button>
       <div class="head-actions hidden" id="call-btns">
+        <button class="icon" id="btn-search" type="button" aria-label="Buscar na conversa" title="Buscar na conversa"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg></button>
         <button class="icon" id="btn-voice" type="button" aria-label="Chamada de voz" title="Chamada de voz">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M22 16.9v3a2 2 0 0 1-2.2 2 19.8 19.8 0 0 1-8.6-3.1 19.5 19.5 0 0 1-6-6A19.8 19.8 0 0 1 2.1 4.2 2 2 0 0 1 4.1 2h3a2 2 0 0 1 2 1.7c.1 1 .4 1.9.7 2.8a2 2 0 0 1-.5 2.1L8.1 9.9a16 16 0 0 0 6 6l1.3-1.3a2 2 0 0 1 2.1-.4c.9.3 1.8.6 2.8.7a2 2 0 0 1 1.7 2z"/></svg>
         </button>
@@ -73,8 +111,14 @@
         </button>
       </div>
     </div>
+    <div id="search-bar" class="hidden"><input id="msg-search" type="search" placeholder="Buscar nas mensagens" aria-label="Buscar nas mensagens"><small id="search-count" role="status"></small><button type="button" class="link" id="search-close">Fechar</button></div>
+    <div class="msgs-wrap">
     <div id="msgs"><div class="placeholder">Escolha um amigo na lista para abrir a conversa, ou envie um pedido de amizade pelo nome de usuário.</div></div>
+    <button type="button" id="to-end" class="hidden" aria-label="Ir para o fim"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg><b id="to-end-n" class="hidden"></b></button>
+    </div>
     <form id="send" class="hidden">
+      <div id="reply-bar" class="hidden"><div><b id="reply-who"></b><span id="reply-text"></span></div><button type="button" class="icon" id="reply-cancel" aria-label="Cancelar resposta"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 6 6 18M6 6l12 12"/></svg></button></div>
+      <div id="rec-bar" class="hidden"><i class="rec-dot"></i><span id="rec-time" role="status">0:00</span><span class="wave" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></span><button type="button" class="link" id="rec-cancel">Descartar</button><button type="button" class="primary" id="rec-send">Enviar áudio</button></div>
       <div id="edit-bar" class="hidden"><span>Editando mensagem</span><button type="button" class="link" id="edit-cancel">Cancelar</button></div>
       <div class="fmt-wrap">
         <div class="fmt" role="toolbar" aria-label="Formatação do texto">
@@ -87,9 +131,14 @@
         </div>
         <div id="color-pop" class="hidden" role="group" aria-label="Cores do texto"></div>
       </div>
+      <div id="emoji-pop" class="hidden" role="group" aria-label="Emojis"></div>
       <div class="compose">
+        <button type="button" class="icon" id="btn-emoji" aria-label="Emojis" title="Emojis"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M8 14s1.5 2 4 2 4-2 4-2M9 9h.01M15 9h.01"/></svg></button>
+        <button type="button" class="icon" id="btn-image" aria-label="Enviar foto" title="Enviar foto"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="3"/><circle cx="8.5" cy="8.5" r="1.5"/><path d="m21 15-5-5L5 21"/></svg></button>
+        <input type="file" id="file-image" accept="image/*" hidden>
         <div id="text" contenteditable="true" role="textbox" aria-multiline="true" aria-label="Mensagem" data-placeholder="Escreva uma mensagem" class="is-empty"></div>
-        <button class="primary">Enviar</button>
+        <button type="button" class="send-btn" id="btn-mic" aria-label="Gravar áudio" title="Gravar áudio"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="2" width="6" height="12" rx="3"/><path d="M19 10v1a7 7 0 0 1-14 0v-1M12 18v4"/></svg></button>
+        <button class="send-btn" id="btn-send" aria-label="Enviar" title="Enviar"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M22 2 11 13M22 2l-7 20-4-9-9-4z"/></svg></button>
       </div>
       <small id="count" class="hidden"></small>
     </form>
@@ -108,6 +157,35 @@
     <div class="themes" id="themes" role="radiogroup" aria-label="Tema"></div>
   </div>
 </div>
+
+<div id="profile" class="modal hidden" role="dialog" aria-modal="true" aria-label="Meu perfil">
+  <div class="modal-card">
+    <div class="modal-head"><h2>Meu perfil</h2><button class="icon" type="button" data-close aria-label="Fechar"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 6 6 18M6 6l12 12"/></svg></button></div>
+    <div class="profile-top"><span class="avatar big" id="pf-av"></span>
+      <div class="profile-photo"><button type="button" id="pf-pick">Trocar foto</button><button type="button" class="link" id="pf-remove">Remover foto</button></div>
+      <input type="file" id="pf-file" accept="image/*" hidden></div>
+    <label for="pf-about">Recado</label><input id="pf-about" maxlength="120" placeholder="Disponível">
+    <label class="check"><input type="checkbox" id="pf-sound"> Sons de mensagem e chamada</label>
+    <label class="check"><input type="checkbox" id="pf-notify"> Notificações do navegador</label>
+    <label class="check"><input type="checkbox" id="pf-receipts"> Confirmação de leitura</label>
+    <button type="button" class="primary wide" id="pf-save">Salvar</button>
+  </div>
+</div>
+<div id="contact" class="modal hidden" role="dialog" aria-modal="true" aria-label="Contato">
+  <div class="modal-card">
+    <div class="modal-head"><h2>Contato</h2><button class="icon" type="button" data-close aria-label="Fechar"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 6 6 18M6 6l12 12"/></svg></button></div>
+    <div class="profile-top col"><span class="avatar big" id="ct-av"></span><b id="ct-name"></b><span id="ct-status"></span><p id="ct-about"></p></div>
+    <button type="button" class="wide" id="ct-mute"></button>
+    <button type="button" class="wide danger" id="ct-remove">Desfazer amizade</button>
+  </div>
+</div>
+<div id="forward" class="modal hidden" role="dialog" aria-modal="true" aria-label="Encaminhar para">
+  <div class="modal-card">
+    <div class="modal-head"><h2>Encaminhar para</h2><button class="icon" type="button" data-close aria-label="Fechar"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 6 6 18M6 6l12 12"/></svg></button></div>
+    <div id="fw-list"></div>
+  </div>
+</div>
+<div id="viewer" class="modal hidden" role="dialog" aria-modal="true" aria-label="Foto"><button class="icon" type="button" data-close aria-label="Fechar"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 6 6 18M6 6l12 12"/></svg></button><img id="viewer-img" alt="Foto enviada"><a id="viewer-save" download="papo-foto.jpg">Baixar</a></div>
 
 <!-- CHAMADA RECEBIDA -->
 <div id="incoming-call" class="hidden" role="alertdialog" aria-labelledby="ic-name">

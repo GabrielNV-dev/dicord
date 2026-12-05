@@ -1,9 +1,9 @@
 import { auth, db } from "./firebase.js";
-import { createUserWithEmailAndPassword, signInWithEmailAndPassword, signOut, onAuthStateChanged }
+import { createUserWithEmailAndPassword, signInWithEmailAndPassword, signOut, onAuthStateChanged, sendPasswordResetEmail }
   from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
 import { doc, getDoc, writeBatch, serverTimestamp }
   from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
-import { $, avatar } from "./utils.js";
+import { $, avatar, toast } from "./utils.js";
 import { state } from "./state.js";
 
 let signingUp = false;
@@ -31,9 +31,26 @@ export function initAuth(h) {
     $("f-user").classList.toggle("hidden", !s);
     $("auth-btn").textContent = s ? "Criar conta" : "Entrar";
     $("auth-sub").textContent = s ? "Crie sua conta em poucos segundos." : "Entre para falar com seus amigos.";
+    $("forgot").classList.toggle("hidden", s);
     $("sw-text").textContent = s ? "Já tem conta?" : "Ainda não tem conta?";
     $("sw-btn").textContent = s ? "Entrar" : "Criar conta";
     $("auth-err").textContent = "";
+  };
+
+  $("pass-show").onclick = () => {
+    const show = $("pass").type === "password";
+    $("pass").type = show ? "text" : "password";
+    $("pass-show").textContent = show ? "Ocultar" : "Mostrar";
+    $("pass-show").setAttribute("aria-pressed", String(show));
+  };
+  $("forgot").onclick = async () => {
+    const email = $("email").value.trim();
+    if (!email) { $("auth-err").textContent = "Digite seu e-mail acima primeiro."; return $("email").focus(); }
+    try {
+      await sendPasswordResetEmail(auth, email);
+      $("auth-err").textContent = "";
+      toast("Se o e-mail estiver cadastrado, você receberá o link para trocar a senha.", 6000);
+    } catch (e) { $("auth-err").textContent = authError(e); }
   };
 
   $("auth-form").onsubmit = async ev => {
@@ -66,8 +83,9 @@ export function initAuth(h) {
 
   onAuthStateChanged(auth, async user => {
     if (signingUp) return;
-    if (!user) return stop();
-    await start(user);
+    if (!user) stop();
+    else await start(user);
+    $("splash")?.classList.add("out");
   });
 
   $("logout").onclick = async () => {

@@ -6,8 +6,26 @@
    de :root.
    ========================================================== */
 
-/* Escuro (padrão) */
-:root,
+/* Aurora (padrão) */
+[data-theme="aurora"]{
+  color-scheme:dark;
+  --bg:#14112a;
+  --panel:#1b1736;
+  --panel2:#2a2450;
+  --line:#322b5c;
+  --hover:#362e66;
+  --input:#110e24;
+  --text:#ece9ff;
+  --muted:#a49ecb;
+  --accent:#8b6cff;
+  --accent-ink:#ffffff;
+  --danger:#ff5d73;
+  --success:#3ee6a8;
+  --mine:linear-gradient(135deg,#6f4ff2,#b93fc4);
+  --mine-text:#ffffff;
+}
+
+/* Escuro */
 [data-theme="dark"]{
   color-scheme:dark;
   --bg:#313338;        /* área da conversa */
