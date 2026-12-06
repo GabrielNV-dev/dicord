@@ -4,10 +4,12 @@ import { collection, doc, addDoc, updateDoc, query, where, orderBy, limitToLast,
 import { $, toast, avatar } from "./utils.js";
 import { state } from "./state.js";
 import { friendList } from "./friends.js";
+import { joinGroupCall, leaveGroupCall, activeCallOf, inGroupCall } from "./groupcall.js";
+import { sfx, startLoop, stopLoop } from "./sound.js";
 
 const MAX_MEMBERS = 10;          // contando o criador
 const MAX_FRIENDS = MAX_MEMBERS - 1;
-let unsubGroups = null, stopMessages = null, activeGroup = null, groups = [];
+let refreshTimer = null, unsubGroups = null, stopMessages = null, activeGroup = null, groups = [];
 
 const el = (tag, cls, text) => { const n = document.createElement(tag); if (cls) n.className = cls; if (text !== undefined) n.textContent = text; return n; };
 const button = (text, cls, fn) => { const b = el("button", cls, text); b.type = "button"; b.onclick = fn; return b; };
@@ -116,7 +118,9 @@ function renderGroupList() {
     const row = el("button", "group-list-item"); row.type = "button"; row.onclick = () => openGroup(g);
     const ic = el("span", "group-ic", "👥");
     const info = el("span", "group-info");
-    info.append(el("b", "", groupTitle(g)), el("small", "", plural(g.members.length)));
+    const live = activeCallOf(g);
+    info.append(el("b", "", groupTitle(g)), el("small", live ? "live" : "", live ? "● Ligação em andamento" : plural(g.members.length)));
+    row.classList.toggle("in-call", !!live);
     row.append(ic, info); box.append(row);
   });
 }
@@ -131,13 +135,21 @@ function ensureChat() {
   const titles = el("div", "group-titles");
   titles.append(el("b", "", ""), el("small", "", ""));
   titles.firstChild.id = "group-title"; titles.lastChild.id = "group-sub";
-  head.append(back, titles);
+  const svg = p => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${p}</svg>`;
+  const voice = button("", "icon group-call-btn", () => startFromChat(false)); voice.id = "group-voice";
+  voice.title = "Ligação de voz"; voice.setAttribute("aria-label", "Ligação de voz em grupo");
+  voice.innerHTML = svg('<path d="M22 16.9v3a2 2 0 0 1-2.2 2 19.8 19.8 0 0 1-8.6-3.1 19.5 19.5 0 0 1-6-6A19.8 19.8 0 0 1 2.1 4.2 2 2 0 0 1 4.1 2h3a2 2 0 0 1 2 1.7c.1 1 .4 1.9.7 2.8a2 2 0 0 1-.5 2.1L8 9.9a16 16 0 0 0 6 6l1.3-1.3a2 2 0 0 1 2.1-.4c.9.3 1.8.6 2.8.7a2 2 0 0 1 1.7 2z"/>');
+  const video = button("", "icon group-call-btn", () => startFromChat(true)); video.id = "group-video";
+  video.title = "Ligação de vídeo"; video.setAttribute("aria-label", "Ligação de vídeo em grupo");
+  video.innerHTML = svg('<rect x="2" y="6" width="14" height="12" rx="2"/><path d="m22 8-6 4 6 4z"/>');
+  head.append(back, titles, voice, video);
+  const strip = el("div", "group-call-strip hidden"); strip.id = "group-call-strip";
   const body = el("div", "group-body"); body.id = "group-body";
   const form = el("form", "group-compose"); form.id = "group-compose";
   const input = el("input"); input.id = "group-message"; input.maxLength = 1000; input.placeholder = "Enviar mensagem ao grupo…"; input.autocomplete = "off";
   const send = el("button", "primary", "Enviar"); send.type = "submit";
   form.append(input, send); form.onsubmit = sendMessage;
-  panel.append(head, body, form); overlay.append(panel); document.body.append(overlay);
+  panel.append(head, strip, body, form); overlay.append(panel); document.body.append(overlay);
 }
 
 function openGroup(g) {
@@ -161,6 +173,7 @@ function openGroup(g) {
     });
     messages.scrollTop = messages.scrollHeight;
   }, e => { console.error(e); toast("Não foi possível carregar as mensagens do grupo."); });
+  renderCallStrip();
   $("group-message").focus();
 }
 
@@ -175,6 +188,56 @@ async function sendMessage(e) {
     updateDoc(doc(db, "groups", g.id), { last: { text: text.slice(0, 1000), uid: state.me.uid, at: serverTimestamp() } }).catch(() => {});
   } catch (err) { console.error(err); input.value = text; toast("Não foi possível enviar a mensagem."); }
 }
+
+/* ---------- ligação em grupo ---------- */
+function startFromChat(video) {
+  if (!activeGroup) return;
+  joinGroupCall(activeGroup, video, groupTitle(activeGroup));
+}
+
+// faixa verde dentro do chat: "tem ligação rolando — Entrar"
+function renderCallStrip() {
+  const strip = $("group-call-strip"); if (!strip) return;
+  const g = activeGroup, live = g && activeCallOf(g), mine = g && inGroupCall() === g.id;
+  strip.replaceChildren();
+  strip.classList.toggle("hidden", !live);
+  for (const id of ["group-voice", "group-video"]) $(id).disabled = !!live && !!mine;
+  if (!live) return;
+  strip.append(el("span", "", mine ? "Você está na ligação" : `📞 Ligação em andamento · iniciada por ${live.byName || "alguém"}`));
+  if (mine) strip.append(button("Abrir", "primary", () => $("gcall").classList.remove("min")));
+  else {
+    strip.append(button("Entrar", "primary", () => startFromChat(false)));
+    strip.append(button("Com vídeo", "", () => startFromChat(true)));
+  }
+}
+
+// aviso no topo quando alguém inicia uma ligação em um dos seus grupos
+let ringTimer = null;
+const seenCalls = new Map();            // groupId -> id da ligação já avisada
+function hideRing() { $("group-ring")?.remove(); stopLoop("ring"); clearTimeout(ringTimer); }
+function showRing(g, a) {
+  hideRing();
+  const box = el("div", "group-ring"); box.id = "group-ring"; box.setAttribute("role", "alert");
+  const text = el("div", "gr-text");
+  text.append(el("b", "", `${a.byName || "Alguém"} está ligando`), el("small", "", `no grupo ${groupTitle(g)}`));
+  const go = (video) => () => { hideRing(); openGroup(g); joinGroupCall(g, video, groupTitle(g)); };
+  box.append(el("span", "gr-ic", "📞"), text, button("Atender", "primary", go(false)), button("Vídeo", "", go(true)), button("Ignorar", "icon", hideRing));
+  box.lastChild.textContent = "×"; box.lastChild.setAttribute("aria-label", "Ignorar");
+  document.body.append(box);
+  startLoop("ring");
+  ringTimer = setTimeout(hideRing, 20000);
+}
+function checkCalls() {
+  for (const g of groups) {
+    const a = activeCallOf(g);
+    if (!a) { seenCalls.delete(g.id); continue; }
+    if (seenCalls.get(g.id) === a.id) continue;
+    seenCalls.set(g.id, a.id);
+    if (a.by !== state.me?.uid && !inGroupCall() && state.me?.status !== "dnd") showRing(g, a);
+  }
+  if ($("group-ring") && !groups.some(g => activeCallOf(g))) hideRing();
+}
+document.addEventListener("groupcallchange", () => { if (inGroupCall()) hideRing(); renderGroupList(); renderCallStrip(); });
 
 function closeGroup() {
   $("group-overlay")?.classList.add("hidden");
@@ -195,10 +258,15 @@ export function startGroups() {
   unsubGroups = onSnapshot(q, snap => {
     groups = snap.docs.map(d => ({ id: d.id, ...d.data() }));
     renderGroupList();
-    if (activeGroup) { const fresh = groups.find(g => g.id === activeGroup.id); if (fresh) activeGroup = fresh; }
+    if (activeGroup) { const fresh = groups.find(g => g.id === activeGroup.id); if (fresh) activeGroup = fresh; renderCallStrip(); }
+    checkCalls();
   }, e => console.warn("Grupos:", e));
+  clearInterval(refreshTimer);
+  refreshTimer = setInterval(() => { renderGroupList(); renderCallStrip(); }, 30000);   // ligações sem sinal de vida somem sozinhas
 }
 export function stopGroups() {
   if (unsubGroups) unsubGroups(); unsubGroups = null;
+  clearInterval(refreshTimer); hideRing(); seenCalls.clear();
+  leaveGroupCall();
   closeGroup(); groups = []; renderGroupList();
 }

@@ -1,0 +1,57 @@
+/* ===== ligação em grupo ===== */
+.gcall{position:fixed;inset:0;z-index:1100;display:flex;flex-direction:column;background:color-mix(in srgb,var(--bg) 94%,#000);color:var(--text)}
+.gcall.hidden{display:none}
+.gc-head{display:flex;align-items:center;gap:10px;padding:12px 18px;border-bottom:1px solid var(--line);flex:none}
+.gc-titles{min-width:0;display:grid;flex:1}
+.gc-titles b{font-size:16px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.gc-titles small{color:var(--muted);font-size:12px}
+.gc-grid{flex:1;min-height:0;overflow:auto;display:grid;gap:10px;padding:14px;align-content:center;justify-content:center;grid-template-columns:repeat(auto-fit,minmax(min(100%,230px),1fr))}
+.gc-grid[data-n="1"],.gc-grid[data-n="2"]{grid-template-columns:repeat(auto-fit,minmax(min(100%,320px),1fr))}
+.gc-grid[data-n="5"],.gc-grid[data-n="6"],.gc-grid[data-n="7"],.gc-grid[data-n="8"],.gc-grid[data-n="9"],.gc-grid[data-n="10"]{grid-template-columns:repeat(auto-fit,minmax(min(100%,190px),1fr))}
+.gt{position:relative;aspect-ratio:16/10;border-radius:16px;overflow:hidden;background:var(--panel2);display:grid;place-items:center;outline:3px solid transparent;outline-offset:-3px;transition:outline-color .12s}
+.gt.speaking{outline-color:var(--success)}
+.gt video{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;background:#000;opacity:0}
+.gt.has-cam video{opacity:1}
+.gt.local video{transform:scaleX(-1)}
+.gt-av .avatar{width:clamp(48px,9vw,84px);height:clamp(48px,9vw,84px);font-size:clamp(20px,4vw,34px)}
+.gt.has-cam .gt-av{display:none}
+.gt-name{position:absolute;left:8px;bottom:8px;max-width:calc(100% - 16px);display:flex;align-items:center;gap:6px;padding:4px 9px;border-radius:8px;background:rgba(0,0,0,.6);color:#fff;font-size:12.5px}
+.gt-name span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.gt-mic{flex:none;width:8px;height:8px;border-radius:50%;background:var(--success)}
+.gt.muted .gt-mic{background:var(--danger)}
+.gt-status{position:absolute;top:8px;left:8px;padding:2px 8px;border-radius:8px;background:rgba(0,0,0,.6);color:#fff;font-size:11.5px}
+.gt-status:empty{display:none}
+.gc-bar{display:flex;justify-content:center;gap:14px;padding:14px;border-top:1px solid var(--line);flex:none}
+.gc-btn{width:54px;height:54px;border-radius:50%;padding:0;display:grid;place-items:center;background:var(--panel2);color:var(--text)}
+.gc-btn:hover{background:var(--hover)}
+.gc-btn svg{width:24px;height:24px}
+.gc-btn .slash{display:none}
+.gc-btn.off{background:var(--danger);color:#fff}
+.gc-btn.off .slash{display:block}
+.gc-btn.end{background:var(--danger);color:#fff}
+.gc-btn.end:hover{background:var(--danger);filter:brightness(1.12)}
+.gc-btn.end svg{transform:rotate(135deg)}
+/* minimizada: vira um cartão no canto, o áudio continua */
+.gcall.min{inset:auto 16px 16px auto;width:min(300px,calc(100vw - 32px));border:1px solid var(--line);border-radius:16px;box-shadow:0 14px 44px #0009}
+.gcall.min .gc-head{padding:8px 12px;border:0}
+.gcall.min .gc-grid{position:absolute;width:1px;height:1px;overflow:hidden;opacity:0;pointer-events:none;padding:0}
+.gcall.min .gc-bar{padding:8px;border:0;gap:10px}
+.gcall.min .gc-btn{width:42px;height:42px}
+.gcall.min .gc-btn svg{width:20px;height:20px}
+/* grupos: botões de ligar, faixa e aviso */
+.group-call-btn{width:38px;height:38px;flex:none}
+.group-call-btn:disabled{opacity:.4;cursor:not-allowed}
+.group-call-strip{display:flex;align-items:center;gap:8px;flex-wrap:wrap;padding:9px 18px;background:color-mix(in srgb,var(--success) 20%,var(--panel));border-bottom:1px solid var(--line);font-size:13px}
+.group-call-strip span{flex:1;min-width:140px}
+.group-call-strip button{padding:6px 12px}
+.group-list-item small.live{color:var(--success);font-weight:700}
+.group-list-item.in-call .group-ic{background:color-mix(in srgb,var(--success) 30%,var(--panel2));animation:gpulse 1.6s ease-in-out infinite}
+@keyframes gpulse{50%{box-shadow:0 0 0 5px color-mix(in srgb,var(--success) 25%,transparent)}}
+.group-ring{position:fixed;z-index:1200;top:14px;left:50%;transform:translateX(-50%);width:min(440px,calc(100vw - 20px));display:flex;align-items:center;gap:10px;padding:12px 14px;border-radius:14px;background:var(--panel);border:1px solid var(--success);box-shadow:0 12px 40px #0009;animation:gring .5s ease}
+.group-ring .gr-ic{font-size:22px}
+.group-ring .gr-text{flex:1;min-width:0;display:grid}
+.group-ring .gr-text b{font-size:14px}
+.group-ring .gr-text small{color:var(--muted);font-size:12px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.group-ring button{padding:8px 12px}
+@keyframes gring{from{transform:translate(-50%,-30px);opacity:0}}
+@media(max-width:600px){.gcall.min{inset:auto 8px 8px auto}.gc-head{padding:10px 12px}.group-ring{flex-wrap:wrap}}

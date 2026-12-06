@@ -379,7 +379,7 @@ function armConnectWatchdog(c) {
 /* ---------- quem liga ---------- */
 export async function startCall(peer, video) {
   if (!state.me || !peer) return;
-  if (call || incoming) return toast("Você já está em uma chamada.");
+  if (call || incoming || document.body.classList.contains("in-group-call")) return toast("Você já está em uma chamada.");
   if (!navigator.mediaDevices?.getUserMedia) return toast("Chamadas só funcionam em HTTPS ou em localhost.");
 
   let stream;
@@ -530,7 +530,7 @@ export function startCalls() {
       if (ch.type === "added") {
         const ts = d.createdAt?.toMillis?.();
         if (ts && Date.now() - ts > STALE_MS) return;
-        if (call || incoming) {          // ocupado
+        if (call || incoming || document.body.classList.contains("in-group-call")) {          // ocupado
           updateDoc(ch.doc.ref, { status: "declined" }).catch(console.warn);
           return;
         }
