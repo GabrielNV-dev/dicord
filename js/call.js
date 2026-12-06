@@ -73,7 +73,7 @@ function updateStage() {
 const emit = (name, detail) => document.dispatchEvent(new CustomEvent(name, { detail }));
 const phase = (p, c) => emit("callphase", { phase: p, peer: c.peer });
 // o que o resto do app precisa saber sobre a chamada em andamento
-export const callInfo = () => call && { peer: call.peer, stream: call.stream, remote: call.remote };
+export const callInfo = () => call && { id: call.id, peer: call.peer, stream: call.stream, remote: call.remote, connected: !!call.startedAt };
 
 function announceCallChange() { document.dispatchEvent(new Event("callchange")); }
 

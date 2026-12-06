@@ -46,6 +46,8 @@ export function activeCallOf(g) {
 }
 export const inGroupCall = () => gc?.group ? gc.group.id : null;
 // sala de voz de servidor em que estou (ou null)
+// sala em que estou (grupo ou canal de voz): usada pelas Atividades
+export const roomInfo = () => gc ? { base: gc.base, callId: gc.callId, title: gc.title } : null;
 export const voiceRoom = () => gc?.voice ? { serverId: gc.voice.serverId, channelId: gc.voice.channelId } : null;
 
 /* ---------- mídia ---------- */
@@ -84,8 +86,9 @@ function ensureUI() {
   const S = p => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${p}</svg>`;
   const mic = mk("mic", "Silenciar microfone", S('<rect x="9" y="2" width="6" height="12" rx="3"/><path d="M19 10v1a7 7 0 0 1-14 0v-1M12 18v4"/><path class="slash" d="M3 3l18 18"/>'));
   const cam = mk("cam", "Ligar câmera", S('<rect x="2" y="6" width="14" height="12" rx="2"/><path d="m22 8-6 4 6 4z"/><path class="slash" d="M3 3l18 18"/>'));
+  const act = mk("act act-trigger", "Atividades", S('<path d="M6 11h4M8 9v4M15 12h.01M18 10h.01"/><path d="M17.3 5H6.7a4 4 0 0 0-4 3.6C2.6 9.4 2 14.5 2 16a3 3 0 0 0 3 3c1 0 1.5-.5 2-1l1.4-1.4a2 2 0 0 1 1.4-.6h4.4a2 2 0 0 1 1.4.6L17 18c.5.5 1 1 2 1a3 3 0 0 0 3-3c0-1.5-.6-6.6-.7-7.4A4 4 0 0 0 17.3 5z"/>'));
   const end = mk("end", "Sair da ligação", S('<path d="M3 15c5-6 13-6 18 0l-3 3-3-2v-3a10 10 0 0 0-6 0v3l-3 2z"/>'));
-  bar.append(mic, cam, end);
+  bar.append(mic, cam, act, end);
 
   root.append(head, grid, bar);
   document.body.append(root);
@@ -93,6 +96,7 @@ function ensureUI() {
 
   mic.onclick = toggleMic;
   cam.onclick = toggleCam;
+  act.onclick = e => { e.stopPropagation(); document.dispatchEvent(new CustomEvent("openactivities", { detail: { anchor: act } })); };
   end.onclick = leaveGroupCall;
   minBtn.onclick = () => {
     const on = root.classList.toggle("min");

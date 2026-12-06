@@ -12,6 +12,7 @@ import { initVoice } from "./voice.js";
 import { initSoundboard, stopSoundboard } from "./soundboard.js";
 import { initGroups, startGroups, stopGroups } from "./groups.js";
 import { initServers, startServers, stopServers } from "./servers.js";
+import { initActivities, startActivities, stopActivities } from "./activity.js";
 
 initTheme();
 initFx();
@@ -26,10 +27,11 @@ initVoice();
 initSoundboard();
 initGroups();
 initServers();
+initActivities();
 closeChat();
 
 initAuth({
-  onLogin() { setTab("online"); startSocial(); startFriends(); startCalls(); startGroups(); startServers(); },
-  onLogout() { stopSoundboard(); stopServers(); stopGroups(); stopCalls(); stopLoop("ring"); stopLoop("wait"); closeChat(true); stopFriends(); stopSocial(); },
+  onLogin() { setTab("online"); startSocial(); startFriends(); startCalls(); startGroups(); startServers(); startActivities(); },
+  onLogout() { stopActivities(); stopSoundboard(); stopServers(); stopGroups(); stopCalls(); stopLoop("ring"); stopLoop("wait"); closeChat(true); stopFriends(); stopSocial(); },
   beforeLogout: async () => { await hangup(); await goOffline(); }
 });

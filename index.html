@@ -14,6 +14,7 @@
 <link rel="stylesheet" href="css/call.css">
 <link rel="stylesheet" href="css/groupcall.css">
 <link rel="stylesheet" href="css/servers.css">
+<link rel="stylesheet" href="css/activity.css">
 <link rel="stylesheet" href="css/chat.css">
 <link rel="stylesheet" href="css/fx.css">
 <link rel="stylesheet" href="css/app.css">
@@ -108,7 +109,7 @@
           <button type="button" class="vp-info" id="vp-open"><b id="vp-status">Voz conectada</b><small id="vp-peer"></small></button>
           <button type="button" class="icon" id="vp-end" aria-label="Encerrar chamada" title="Encerrar chamada" ><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 15c5-6 13-6 18 0l-3 3-3-2v-3a10 10 0 0 0-6 0v3l-3 2z"/></svg></button>
         </div>
-        <div class="vp-actions"><button type="button" class="icon" id="vp-mic" aria-label="Silenciar microfone" title="Silenciar microfone" aria-pressed="false"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="2" width="6" height="12" rx="3"/><path d="M19 10v1a7 7 0 0 1-14 0v-1M12 18v4"/><path class="slash" d="M3 3l18 18"/></svg></button><button type="button" class="icon" id="vp-share" aria-label="Compartilhar tela" title="Compartilhar tela" ><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2" y="3" width="20" height="14" rx="2"/><path d="M8 21h8M12 17v4M12 13V8M9.5 10.5 12 8l2.5 2.5"/></svg></button></div>
+        <div class="vp-actions"><button type="button" class="icon" id="vp-mic" aria-label="Silenciar microfone" title="Silenciar microfone" aria-pressed="false"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="2" width="6" height="12" rx="3"/><path d="M19 10v1a7 7 0 0 1-14 0v-1M12 18v4"/><path class="slash" d="M3 3l18 18"/></svg></button><button type="button" class="icon" id="vp-share" aria-label="Compartilhar tela" title="Compartilhar tela" ><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2" y="3" width="20" height="14" rx="2"/><path d="M8 21h8M12 17v4M12 13V8M9.5 10.5 12 8l2.5 2.5"/></svg></button><button type="button" class="icon" id="vp-act" aria-haspopup="dialog" aria-label="Atividades" title="Atividades"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 11h4M8 9v4M15 12h.01M18 10h.01"/><path d="M17.3 5H6.7a4 4 0 0 0-4 3.6C2.6 9.4 2 14.5 2 16a3 3 0 0 0 3 3c1 0 1.5-.5 2-1l1.4-1.4a2 2 0 0 1 1.4-.6h4.4a2 2 0 0 1 1.4.6L17 18c.5.5 1 1 2 1a3 3 0 0 0 3-3c0-1.5-.6-6.6-.7-7.4A4 4 0 0 0 17.3 5z"/></svg></button></div>
       </div>
       <div class="me">
         <button type="button" class="av-btn" id="open-profile" title="Meu perfil" aria-label="Meu perfil"><span class="av-wrap"><span class="avatar" id="me-av"></span><i class="dot" id="me-dot"></i></span></button>
@@ -222,6 +223,9 @@
     </button>
     <button class="round" id="c-share" type="button" aria-pressed="false" aria-label="Compartilhar tela" title="Compartilhar tela">
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2" y="3" width="20" height="14" rx="2"/><path d="M8 21h8M12 17v4M12 13V8M9.5 10.5 12 8l2.5 2.5"/></svg>
+    </button>
+    <button class="round" id="c-act" type="button" aria-haspopup="dialog" aria-label="Atividades" title="Atividades">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 11h4M8 9v4M15 12h.01M18 10h.01"/><path d="M17.3 5H6.7a4 4 0 0 0-4 3.6C2.6 9.4 2 14.5 2 16a3 3 0 0 0 3 3c1 0 1.5-.5 2-1l1.4-1.4a2 2 0 0 1 1.4-.6h4.4a2 2 0 0 1 1.4.6L17 18c.5.5 1 1 2 1a3 3 0 0 0 3-3c0-1.5-.6-6.6-.7-7.4A4 4 0 0 0 17.3 5z"/></svg>
     </button>
     <div class="pill">
     <button class="round" id="c-sfx" type="button" aria-haspopup="dialog" aria-expanded="false" aria-label="Abrir efeitos sonoros" title="Abrir efeitos sonoros">
