@@ -163,10 +163,21 @@ function openPersonalize(key) {
       const n = name.value.trim();
       if (!n) { name.focus(); return toast("Dê um nome ao servidor."); }
       b.disabled = true; b.textContent = "Criando…";
-      try { await createServer(n, picker.value, TEMPLATES[key]); close(); }
-      catch (e) {
-        console.error(e);
-        toast("Não foi possível criar o servidor. Publique as regras novas do Firestore.");
+      try {
+        // se o banco não responder (rede bloqueada, regras fora do ar), não fica travado em "Criando…"
+        await Promise.race([
+          createServer(n, picker.value, TEMPLATES[key]),
+          new Promise((_, rej) => setTimeout(() => rej(Object.assign(new Error("tempo esgotado"), { code: "timeout" })), 15000))
+        ]);
+        close();
+      } catch (e) {
+        console.error("Criar servidor:", e);
+        const code = e?.code || e?.message || "erro";
+        toast(code === "permission-denied"
+          ? "Sem permissão (permission-denied). Publique o firestore.rules novo no Firebase Console."
+          : code === "timeout"
+            ? "O banco não respondeu. Veja sua conexão e se as regras do Firestore foram publicadas."
+            : `Não foi possível criar o servidor (${code}).`, 8000);
         b.disabled = false; b.textContent = "Criar";
       }
     });
