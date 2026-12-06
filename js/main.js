@@ -10,6 +10,7 @@ import { initNav, setTab } from "./nav.js";
 import { initSound, stopLoop } from "./sound.js";
 import { initVoice } from "./voice.js";
 import { initSoundboard, stopSoundboard } from "./soundboard.js";
+import { initGroups, startGroups, stopGroups } from "./groups.js";
 
 initTheme();
 initFx();
@@ -22,10 +23,11 @@ initChat();
 initCalls();
 initVoice();
 initSoundboard();
+initGroups();
 closeChat();
 
 initAuth({
-  onLogin() { setTab("online"); startSocial(); startFriends(); startCalls(); },
-  onLogout() { stopSoundboard(); stopCalls(); stopLoop("ring"); stopLoop("wait"); closeChat(true); stopFriends(); stopSocial(); },
+  onLogin() { setTab("online"); startSocial(); startFriends(); startCalls(); startGroups(); },
+  onLogout() { stopSoundboard(); stopGroups(); stopCalls(); stopLoop("ring"); stopLoop("wait"); closeChat(true); stopFriends(); stopSocial(); },
   beforeLogout: async () => { await hangup(); await goOffline(); }
 });
