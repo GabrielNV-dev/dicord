@@ -44,7 +44,9 @@ export function activeCallOf(g) {
   if (t !== null && Date.now() - t > STALE_MS) return null;
   return a;
 }
-export const inGroupCall = () => gc ? gc.group.id : null;
+export const inGroupCall = () => gc?.group ? gc.group.id : null;
+// sala de voz de servidor em que estou (ou null)
+export const voiceRoom = () => gc?.voice ? { serverId: gc.voice.serverId, channelId: gc.voice.channelId } : null;
 
 /* ---------- mídia ---------- */
 function mediaError(e) {
@@ -171,9 +173,9 @@ function runMeters(c) {
 }
 
 /* ---------- sinalização ---------- */
-const col = (c, name) => collection(db, "groups", c.group.id, "calls", c.callId, name);
-const peerRef = (c, uid) => doc(db, "groups", c.group.id, "calls", c.callId, "peers", uid);
-const groupRef = c => doc(db, "groups", c.group.id);
+const col = (c, name) => collection(db, ...c.base, "calls", c.callId, name);
+const peerRef = (c, uid) => doc(db, ...c.base, "calls", c.callId, "peers", uid);
+const groupRef = c => doc(db, ...c.base);
 
 async function sendSig(c, p, type, payload) {
   try {
@@ -350,8 +352,18 @@ function watchSignals(c) {
 }
 
 /* ---------- entrar / sair ---------- */
-export async function joinGroupCall(g, withVideo, title) {
-  if (gc) return toast("Você já está em uma ligação de grupo.");
+export const joinGroupCall = (g, withVideo, title) =>
+  joinRoom({ base: ["groups", g.id], group: g, title, withVideo, useActive: true });
+
+// canal de voz de servidor: sala fixa, sempre "aberta"; quem está dentro aparece nos registros de presença
+export const joinVoiceChannel = (server, ch, withVideo = false) =>
+  joinRoom({
+    base: ["servers", server.id, "channels", ch.id], callId: "main", title: `${ch.name} · ${server.name}`,
+    withVideo, useActive: false, voice: { serverId: server.id, channelId: ch.id }, minimized: true
+  });
+
+async function joinRoom({ base, group = null, title, withVideo, useActive, callId = "", voice = null, minimized = false }) {
+  if (gc) return toast("Você já está em uma ligação. Saia dela antes.");
   if (callInfo()) return toast("Termine a chamada atual antes de entrar na ligação do grupo.");
   if (!navigator.mediaDevices?.getUserMedia) return toast("Ligações só funcionam em HTTPS ou em localhost.");
   ensureUI();
@@ -363,14 +375,15 @@ export async function joinGroupCall(g, withVideo, title) {
 
   const me = state.me;
   const c = gc = {
-    group: g, title, callId: "", sid: rid(), stream, videoTrack: stream.getVideoTracks()[0] || null,
+    group, base, useActive, voice, title, callId, sid: rid(), stream, videoTrack: stream.getVideoTracks()[0] || null,
     peers: new Map(), early: new Map(), unsubs: [], timers: {}, chain: Promise.resolve(),
     joinedAt: 0, startedAt: Date.now(), rtc: null, active: null, me: null, sigFailed: false
   };
   document.body.classList.add("in-group-call");
-  ui.title.textContent = title || "Grupo";
+  ui.title.textContent = title || "Ligação";
   ui.root.classList.remove("hidden", "min");
-  ui.minBtn.textContent = "▁";
+  ui.root.classList.toggle("min", minimized);
+  ui.minBtn.textContent = minimized ? "▢" : "▁";
   ui.grid.replaceChildren();
   c.me = { tile: makeTile(me.username, me.photo, true), meter: null };
   c.me.tile.video.srcObject = c.videoTrack ? new MediaStream([c.videoTrack]) : null;
@@ -380,20 +393,22 @@ export async function joinGroupCall(g, withVideo, title) {
 
   try {
     c.rtc = await getRtcConfig();
-    // confere no servidor se já existe ligação (evita criar duas ao mesmo tempo)
-    const fresh = (await getDocFromServer(groupRef(c))).data();
-    const existing = activeCallOf(fresh);
-    c.callId = existing ? existing.id : doc(collection(db, "groups", g.id, "calls")).id;
-    c.active = existing
-      ? { id: existing.id, by: existing.by, byName: existing.byName, video: !!existing.video }
-      : { id: c.callId, by: me.uid, byName: me.username, video: !!withVideo };
+    if (c.useActive) {
+      // confere no servidor se já existe ligação (evita criar duas ao mesmo tempo)
+      const fresh = (await getDocFromServer(groupRef(c))).data();
+      const existing = activeCallOf(fresh);
+      c.callId = existing ? existing.id : doc(collection(db, ...c.base, "calls")).id;
+      c.active = existing
+        ? { id: existing.id, by: existing.by, byName: existing.byName, video: !!existing.video }
+        : { id: c.callId, by: me.uid, byName: me.username, video: !!withVideo };
+    }
 
     await setDoc(peerRef(c, me.uid), {
       name: me.username, sid: c.sid, joinedAt: serverTimestamp(), at: serverTimestamp(),
       cam: !!c.videoTrack, mic: c.stream.getAudioTracks()[0]?.enabled !== false
     });
     c.joinedAt = ms((await getDocFromServer(peerRef(c, me.uid))).data().joinedAt);
-    await updateDoc(groupRef(c), { activeCall: { ...c.active, at: serverTimestamp() } });
+    if (c.useActive) await updateDoc(groupRef(c), { activeCall: { ...c.active, at: serverTimestamp() } });
     if (gc !== c) return;
 
     watchSignals(c);
@@ -413,7 +428,7 @@ export async function joinGroupCall(g, withVideo, title) {
 function heartbeat(c) {
   if (gc !== c) return;
   updateDoc(peerRef(c, state.me.uid), { at: serverTimestamp() }).catch(console.warn);
-  updateDoc(groupRef(c), { activeCall: { ...c.active, at: serverTimestamp() } }).catch(console.warn);
+  if (c.useActive) updateDoc(groupRef(c), { activeCall: { ...c.active, at: serverTimestamp() } }).catch(console.warn);
 }
 
 export async function leaveGroupCall() {
@@ -440,7 +455,7 @@ export async function leaveGroupCall() {
   if (!c.callId) return;
   try {
     await deleteDoc(peerRef(c, state.me.uid));
-    if (wasLast) {
+    if (wasLast && c.useActive) {
       const cur = (await getDocFromServer(groupRef(c))).data();
       if (cur?.activeCall?.id === c.callId) await updateDoc(groupRef(c), { activeCall: null });
     }

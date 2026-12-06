@@ -13,6 +13,7 @@
 <link rel="stylesheet" href="css/layout.css">
 <link rel="stylesheet" href="css/call.css">
 <link rel="stylesheet" href="css/groupcall.css">
+<link rel="stylesheet" href="css/servers.css">
 <link rel="stylesheet" href="css/chat.css">
 <link rel="stylesheet" href="css/fx.css">
 <link rel="stylesheet" href="css/app.css">
@@ -76,11 +77,14 @@
 </svg><b class="badge" id="home-badge"></b></button>
     <i class="rail-sep"></i>
     <div id="rail-list"></div>
+    <i class="rail-sep hidden" id="server-sep"></i>
+    <div id="server-list"></div>
+    <button type="button" class="rail-btn add-server" id="add-server" aria-label="Adicionar um servidor" title="Adicionar um servidor"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></button>
   </nav>
 
   <aside>
-    <div class="side-top"><input id="friend-search" type="search" placeholder="Encontre uma conversa" aria-label="Encontre uma conversa"></div>
-    <div class="side-scroll">
+    <div class="side-top" id="home-top"><input id="friend-search" type="search" placeholder="Encontre uma conversa" aria-label="Encontre uma conversa"></div>
+    <div class="side-scroll" id="home-side">
       <button type="button" class="nav-item on" id="nav-friends"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="9" cy="8" r="4"/><path d="M2 21a7 7 0 0 1 14 0M16 4a4 4 0 0 1 0 8M18 15a6 6 0 0 1 4 6"/></svg><span>Amigos</span></button>
       <button type="button" class="create-group-btn" id="create-group"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg><span>Criar grupo</span></button>
       <section id="group-section" aria-label="Grupos">
@@ -89,6 +93,13 @@
       </section>
       <div class="side-title"><span>Mensagens diretas</span><button type="button" class="icon" id="new-dm" aria-label="Adicionar amigo" title="Adicionar amigo" ><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></button></div>
       <div id="friends"></div>
+    </div>
+    <div class="srv-side" id="server-side">
+      <div class="srv-banner" id="srv-banner">
+        <button type="button" class="srv-name-btn" id="srv-menu-btn" aria-haspopup="menu"><b id="srv-name"></b><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></button>
+        <button type="button" class="icon" id="srv-invite-btn" aria-label="Convidar pessoas" title="Convidar pessoas"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="9" cy="8" r="4"/><path d="M2 21a7 7 0 0 1 14 0M19 8v6M16 11h6"/></svg></button>
+      </div>
+      <div class="srv-channels" id="srv-channels"></div>
     </div>
     <div class="dock">
       <div id="voice-panel" class="hidden">
@@ -113,6 +124,23 @@
 
   <main>
     <button type="button" id="call-return" class="hidden">🔊 Voltar à chamada com <b id="call-return-name"></b></button>
+
+    <section id="view-server" class="view hidden">
+      <header class="head srv-head">
+        <button type="button" class="back" id="srv-back">Voltar</button>
+        <svg class="srv-hash" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 9h14M5 15h14M10 3 8 21M16 3l-2 18"/></svg>
+        <b id="srv-ch-name"></b>
+        <span class="grow"></span>
+        <button type="button" class="icon" id="srv-toggle-members" aria-label="Lista de membros" title="Lista de membros" aria-pressed="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="9" cy="8" r="4"/><path d="M2 21a7 7 0 0 1 14 0M16 4a4 4 0 0 1 0 8M18 15a6 6 0 0 1 4 6"/></svg></button>
+      </header>
+      <div class="srv-cols">
+        <div class="srv-main">
+          <div class="srv-msgs" id="srv-msgs" aria-live="polite"></div>
+          <form class="srv-compose" id="srv-compose"><textarea id="srv-input" rows="1" maxlength="2000" autocomplete="off" aria-label="Mensagem"></textarea><button type="submit" class="primary">Enviar</button></form>
+        </div>
+        <div class="srv-members" id="srv-members"></div>
+      </div>
+    </section>
 
     <section id="view-friends" class="view">
       <header class="head">

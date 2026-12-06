@@ -7,7 +7,7 @@ export const currentTab = () => tab;
 export const onTab = fn => hooks.add(fn);
 
 export function showView(name) {
-  for (const v of ["friends", "chat"]) $("view-" + v).classList.toggle("hidden", v !== name);
+  for (const v of ["friends", "chat", "server"]) $("view-" + v).classList.toggle("hidden", v !== name);
   $("nav-friends").classList.toggle("on", name === "friends");
   $("home").classList.toggle("on", name === "friends");
   if (name === "friends") requestAnimationFrame(moveInk);
