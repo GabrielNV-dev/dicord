@@ -81,6 +81,11 @@
     <div class="side-top"><input id="friend-search" type="search" placeholder="Encontre uma conversa" aria-label="Encontre uma conversa"></div>
     <div class="side-scroll">
       <button type="button" class="nav-item on" id="nav-friends"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="9" cy="8" r="4"/><path d="M2 21a7 7 0 0 1 14 0M16 4a4 4 0 0 1 0 8M18 15a6 6 0 0 1 4 6"/></svg><span>Amigos</span></button>
+      <button type="button" class="create-group-btn" id="create-group"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg><span>Criar grupo</span></button>
+      <section id="group-section" aria-label="Grupos">
+        <div class="side-title nogap"><span>Grupos <b class="group-count" id="group-count"></b></span></div>
+        <div id="group-list"></div>
+      </section>
       <div class="side-title"><span>Mensagens diretas</span><button type="button" class="icon" id="new-dm" aria-label="Adicionar amigo" title="Adicionar amigo" ><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></button></div>
       <div id="friends"></div>
     </div>
@@ -119,6 +124,7 @@
           <button type="button" class="tab" role="tab" aria-selected="false" data-tab="pending">Pendente <b class="badge" id="pend-badge"></b></button>
           <button type="button" class="tab add" role="tab" aria-selected="false" data-tab="add">Adicionar amigo</button>
         </div>
+        <button type="button" class="head-create-group" id="create-group-head">＋ Criar grupo</button>
       </header>
       <div class="fv-cols">
         <div id="fv-body">
