@@ -340,9 +340,13 @@ async function toggleFloating() {
       w.document.head.append(node.cloneNode(true));
     }
     w.document.title = "Papo — Xadrez";
+    const theme = document.documentElement.getAttribute("data-theme") || "aurora";
+    w.document.documentElement.setAttribute("data-theme", theme);
+    w.document.body.setAttribute("data-theme", theme);
     w.document.body.style.margin = "0";
     w.document.body.style.minHeight = "100vh";
-    w.document.body.style.background = "#14112a";
+    w.document.body.style.background = "var(--bg)";
+    w.document.body.style.color = "var(--text)";
     w.document.body.append(ui.panel);
     pipWindow = w;
     ui.float.textContent = "Voltar";
