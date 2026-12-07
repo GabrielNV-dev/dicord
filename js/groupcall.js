@@ -13,6 +13,7 @@
    Regra para não haver "briga" de ofertas: quem ENTRA depois liga para
    quem já estava lá (comparando joinedAt do servidor).
    ========================================================== */
+import { micConstraints, trackMic } from "./audio.js";
 import { db } from "./firebase.js";
 import { getRtcConfig } from "./config.js";
 import { collection, doc, setDoc, updateDoc, deleteDoc, addDoc, getDocFromServer, onSnapshot, query, where, serverTimestamp }
@@ -59,9 +60,9 @@ function mediaError(e) {
 }
 const VIDEO = { width: { ideal: 640 }, height: { ideal: 360 }, frameRate: { ideal: 24 } };   // leve: são várias conexões
 const getMedia = video => navigator.mediaDevices.getUserMedia({
-  audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true },
+  audio: micConstraints(),
   video: video ? VIDEO : false
-});
+}).then(trackMic);
 
 /* ---------- tela ---------- */
 function ensureUI() {
@@ -202,6 +203,7 @@ function addPeer(c, uid, d) {
     tile: makeTile(d.name || "Membro", photo, false), meter: null, connected: false, timers: {}
   };
   p.tile.video.srcObject = p.stream;
+  Object.assign(p.tile.root.dataset, { uid, name: p.name });
   p.tile.video.muted = $("u-deaf").classList.contains("off");
   paintTile(p.tile, { cam: p.cam, mic: p.mic, status: "Conectando…" });
   const early = c.early.get(uid + ":" + d.sid);

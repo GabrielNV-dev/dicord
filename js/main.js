@@ -1,3 +1,4 @@
+import { initAudioExtras } from "./audio.js";
 import { initTheme } from "./theme.js";
 import { initAuth } from "./auth.js";
 import { initFriends, startFriends, stopFriends } from "./friends.js";
@@ -28,6 +29,7 @@ initSoundboard();
 initGroups();
 initServers();
 initActivities();
+initAudioExtras();
 closeChat();
 
 initAuth({

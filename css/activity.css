@@ -215,3 +215,17 @@
 @keyframes mg-gone{40%{opacity:1}to{opacity:0;transform:scale(.2) rotate(90deg)}}
 @keyframes mg-reveal{0%{transform:scale(.2) rotate(-25deg);opacity:0}60%{transform:scale(1.3) rotate(8deg)}}
 @media(prefers-reduced-motion:reduce){.mg *{animation-duration:.01ms!important}}
+
+/* ---------- áudio e menu do participante ---------- */
+.cm-box{position:fixed;z-index:1300;display:grid;gap:6px;width:270px;max-height:calc(100vh - 16px);overflow:auto;padding:12px;border-radius:12px;background:var(--panel);color:var(--text);border:1px solid var(--line);box-shadow:0 14px 40px rgba(0,0,0,.5);font-size:14px}
+.cm-item{display:flex;justify-content:space-between;align-items:center;gap:10px;width:100%;padding:6px;border-radius:6px;background:transparent;color:var(--text);text-align:left;cursor:pointer}
+.cm-item:hover{background:var(--hover)}
+.cm-box input[type=checkbox]{width:18px;height:18px;flex:none}
+.cm-box textarea{resize:vertical;min-height:44px}
+.cm-box input[type=range],.cm-box meter{width:100%}
+.cm-box small{color:var(--muted)}
+.cm-test{justify-content:center;background:var(--panel2)}
+#remote-video.cm-novideo{opacity:0}
+.gt.cm-novideo video{opacity:0}
+.gt.cm-novideo .gt-av{display:grid!important;opacity:1!important}
+.cm-hide-nocam .gt[data-uid]:not(.has-cam){display:none}

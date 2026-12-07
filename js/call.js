@@ -10,6 +10,7 @@
      status: ringing → active → ended   (ou ringing → declined)
    calls/{id}/callerCandidates/*  e  calls/{id}/calleeCandidates/*
    ========================================================== */
+import { micConstraints, trackMic } from "./audio.js";
 import { db } from "./firebase.js";
 import { getRtcConfig } from "./config.js";
 import { collection, doc, addDoc, setDoc, updateDoc, onSnapshot, query, where, serverTimestamp }
@@ -35,9 +36,9 @@ function mediaError(e) {
 }
 
 const getMedia = video => navigator.mediaDevices.getUserMedia({
-  audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true },
+  audio: micConstraints(),
   video: video ? { width: { ideal: 1280 }, height: { ideal: 720 } } : false
-});
+}).then(trackMic);
 
 /* ---------- interface ---------- */
 const setStatus = t => { $("call-status").textContent = t; };

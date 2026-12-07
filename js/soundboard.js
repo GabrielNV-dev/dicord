@@ -3,6 +3,7 @@
 //  - cada pessoa pode guardar até 5 sons próprios (até 6 s), só visíveis para ela;
 //  - o som toca nos dois lados pelo canal de dados da chamada (P2P);
 //  - botão para não ouvir os efeitos dos outros.
+import { userPrefs } from "./audio.js";
 import { db } from "./firebase.js";
 import { collection, doc, getDocs, setDoc, deleteDoc, serverTimestamp }
   from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
@@ -231,7 +232,7 @@ function accept(peer) {
 }
 
 async function onData(m, peer) {
-  if (!m || typeof m !== "object") return;
+  if (!m || typeof m !== "object" || userPrefs(peer?.uid).nosfx) return;
   try {
     if (m.t === "b" && typeof m.id === "string") {
       if (!accept(peer) || !BUILTIN.some(s => s.id === m.id)) return;
