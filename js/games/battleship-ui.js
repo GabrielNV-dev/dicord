@@ -140,7 +140,16 @@ export default {
       });
     }
     function fire(n) {
-      if (pending || !data || data.winner || data.turn !== me()) return;
+      if (!data) return;
+      const rival = otherUid(data, me());
+      const why = pending ? "Aguarde, o tiro anterior ainda está sendo enviado."
+        : !side(data, me()) ? "Você está só assistindo esta partida."
+        : data.winner ? "A partida já terminou."
+        : !rival ? "Ainda falta o adversário entrar na atividade."
+        : !side(data, rival).ready ? "O adversário ainda não ficou pronto."
+        : data.turn !== me() ? "Ainda não é a sua vez."
+        : side(data, me()).shots.some(s => s.cell === n) ? "Você já atirou nessa casa." : "";
+      if (why) { status.textContent = why; api.toast(why); return; }
       const foe = otherUid(data, me()), p = side(data, me()), target = side(data, foe);
       if (!foe || !p?.ready || !target?.ready || p.shots.some(s => s.cell === n)) return;
       pending = true; selected = n;
