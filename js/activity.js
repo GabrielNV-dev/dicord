@@ -38,11 +38,9 @@ const FRESH_MS = 90 * 1000;            // sessão criada há menos que isso abre
 let ctx = null;          // { key, path } da chamada atual
 let unsub = null;
 const slots = new Map(); // um por jogo aberto: id -> { id, def, sid, sess, inst, body }
-let active = null;       // id do jogo na aba visível
 const quittable = () => [...slots.values()].find(s => s.inst?.canQuit?.());
 const refresh = () => slots.forEach(s => s.inst?.update(parse(s.sess), s.sess));
 let ui = null;
-let panelOpen = false;
 let timer = null;
 let warned = false;
 
@@ -87,10 +85,7 @@ function teardown() {
 }
 
 function clearGame() {
-  if (pipWindow) closeFloating();
-  slots.forEach(s => s.inst?.destroy?.());
-  slots.clear(); active = null; panelOpen = false;
-  if (ui) { ui.panel.classList.add("hidden"); ui.pill.classList.add("hidden"); ui.body.replaceChildren(); }
+  [...slots.keys()].forEach(dropSlot);
   closePicker();
   paintLive();
 }
@@ -101,9 +96,9 @@ function parse(d) { try { return JSON.parse(d.data); } catch (e) { return null; 
 function dropSlot(id) {
   const s = slots.get(id);
   if (!s) return;
-  s.inst?.destroy?.(); s.body.remove(); slots.delete(id);
-  if (active === id) active = slots.keys().next().value || null;
-  if (!slots.size) clearGame(); else paintPanel();
+  closeFloating(s);
+  s.inst?.destroy?.(); s.panel.remove(); s.pill.remove(); slots.delete(id);
+  paintLive();
 }
 
 function onSession(def, snap) {
@@ -120,20 +115,20 @@ function onSession(def, snap) {
   ensureUI();
   let slot = slots.get(id);
   if (!slot || slot.sid !== d.sid) {
-    slot?.inst?.destroy?.(); slot?.body.remove();
-    slot = { id, def, sid: d.sid, sess: d, body: el("div", "act-game") };
-    slots.set(id, slot);
-    ui.body.append(slot.body);
-    slot.inst = def.mount(slot.body, api(slot));
+    if (!slot) { slot = makeWindow(def); slots.set(id, slot); }
+    slot.inst?.destroy?.();
+    const body = el("div", "act-body");
+    slot.body.replaceWith(body);
+    Object.assign(slot, { body, sid: d.sid, sess: d });
+    slot.inst = def.mount(body, api(slot));
     const mine = d.by === state.me.uid;
-    // não rouba a tela de quem já está jogando outra coisa
-    if (mine || (fresh && !panelOpen)) { active = id; panelOpen = true; }
-    active ||= id;
+    slot.open = mine || fresh;
+    if (slot.open) front(slot);
     if (!mine && fresh) { toast(`${d.byName} começou ${def.name}.`); sfx("open"); }
   }
   slot.sess = d;
   slot.inst.update(data, d);
-  paintPanel();
+  paintSlot(slot);
 }
 
 /* ---------- presença e abandono ---------- */
@@ -258,7 +253,13 @@ async function act(slot, fn) {
   });
 }
 
-function show(id) { active = id; panelOpen = true; closePicker(); paintPanel(); }
+function show(id) {
+  const s = slots.get(id);
+  closePicker();
+  if (!s) return;
+  if (s.win && !s.win.closed) return s.win.focus();
+  s.open = true; front(s); paintSlot(s);
+}
 
 async function start(def) {
   closePicker();
@@ -282,177 +283,129 @@ async function start(def) {
   }
 }
 
-async function endActivity() {
-  if (!ctx || !active) return;
-  try { await deleteDoc(ref(active)); }
+async function endActivity(id) {
+  if (!ctx) return;
+  try { await deleteDoc(ref(id)); }
   catch (e) { console.warn(e); toast("Não foi possível encerrar a atividade."); }
 }
 
-/* ---------- tela ---------- */
+/* ---------- tela: uma janela por jogo ---------- */
 function ensureUI() {
   if (ui) return ui;
-
-  const panel = el("section", "act-panel hidden");
-  panel.setAttribute("role", "dialog"); panel.setAttribute("aria-label", "Atividade");
-  const head = el("header", "act-head");
-  const icon = el("span", "act-ico"), titles = el("div", "act-titles"), title = el("b"), sub = el("small");
-  titles.append(title, sub);
-  const float = el("button", "act-hbtn", "Flutuar"); float.type = "button"; float.title = "Abrir em janela flutuante";
-  const min = el("button", "act-hbtn", "Recolher"); min.type = "button"; min.title = "Recolher (a atividade continua)";
-  const end = el("button", "act-hbtn danger", "Encerrar"); end.type = "button"; end.title = "Encerrar para todos";
-  head.append(icon, titles, float, min, end);
-  const body = el("div", "act-body");
-  const tabs = el("nav", "act-tabs");
-  panel.append(head, tabs, body);
-
-  const pill = el("button", "act-pill hidden"); pill.type = "button";
-  const pIcon = el("span", "act-pill-ico"), pText = el("span");
-  pill.append(pIcon, pText);
-
+  const pills = el("div", "act-pills");
   const pop = el("div", "act-pop hidden"); pop.setAttribute("role", "dialog"); pop.setAttribute("aria-label", "Atividades");
-
-  document.body.append(panel, pill, pop);
-  ui = { panel, tabs, icon, title, sub, body, float, min, end, pill, pIcon, pText, pop };
-
-  // Arraste pela barra de título; os botões continuam clicáveis normalmente.
-  let drag = null;
-  const viewport = () => panel.ownerDocument.defaultView || window;
-  const clamp = (x, y) => {
-    const w = viewport();
-    return {
-      x: Math.max(8, Math.min(x, w.innerWidth - panel.offsetWidth - 8)),
-      y: Math.max(8, Math.min(y, w.innerHeight - panel.offsetHeight - 8))
-    };
-  };
-  head.addEventListener("pointerdown", e => {
-    if (e.button !== 0 || e.target.closest("button")) return;
-    const r = panel.getBoundingClientRect();
-    panel.style.left = r.left + "px";
-    panel.style.top = r.top + "px";
-    panel.style.right = "auto";
-    panel.style.animation = "none";
-    drag = { id: e.pointerId, x: e.clientX, y: e.clientY, left: r.left, top: r.top };
-    head.setPointerCapture?.(e.pointerId);
-    e.preventDefault();
-  });
-  head.addEventListener("pointermove", e => {
-    if (!drag || drag.id !== e.pointerId) return;
-    const pos = clamp(drag.left + e.clientX - drag.x, drag.top + e.clientY - drag.y);
-    panel.style.left = pos.x + "px";
-    panel.style.top = pos.y + "px";
-  });
-  const stopDrag = e => {
-    if (drag?.id === e.pointerId) drag = null;
-  };
-  head.addEventListener("pointerup", stopDrag);
-  head.addEventListener("pointercancel", stopDrag);
-
-  float.onclick = () => toggleFloating();
-  min.onclick = () => { if (pipWindow) closeFloating(); panelOpen = false; paintPanel(); };
-  end.onclick = () => {
-    const inst = slots.get(active)?.inst;
-    if (inst?.canQuit?.()) {
-      if (end.dataset.sure) { delete end.dataset.sure; end.textContent = "Encerrar"; return inst.quit(); }
-      end.dataset.sure = "1"; end.textContent = "Perder a partida?";
-      setTimeout(() => { delete end.dataset.sure; end.textContent = "Encerrar"; }, 3000);
-      return;
-    }
-    if (end.dataset.sure) { delete end.dataset.sure; end.textContent = "Encerrar"; return endActivity(); }
-    end.dataset.sure = "1"; end.textContent = "Confirmar?";
-    setTimeout(() => { if (end.dataset.sure) { delete end.dataset.sure; end.textContent = "Encerrar"; } }, 3000);
-  };
+  document.body.append(pills, pop);
+  ui = { pills, pop };
   document.addEventListener("click", e => {
     if (!ui.pop.classList.contains("hidden") && !e.target.closest(".act-pop, .act-trigger")) closePicker();
   });
   document.addEventListener("keydown", e => { if (e.key === "Escape") closePicker(); });
   addEventListener("resize", () => { if (anchor && !ui.pop.classList.contains("hidden")) placePop(); });
+  addEventListener("pagehide", () => slots.forEach(closeFloating));
   return ui;
 }
 
-function restoreFloating() {
-  if (!ui?.panel || ui.panel.ownerDocument === document) {
-    pipWindow = null;
-    if (ui?.float) { ui.float.textContent = "Flutuar"; ui.float.title = "Abrir em janela flutuante"; }
-    return;
-  }
-  ui.panel.classList.remove("floating");
-  document.body.append(ui.panel);
-  pipWindow = null;
-  if (ui.float) { ui.float.textContent = "Flutuar"; ui.float.title = "Abrir em janela flutuante"; }
+const front = slot => slots.forEach(s => { s.panel.style.zIndex = s === slot ? 1155 : 1150; });
+
+function makeWindow(def) {
+  const panel = el("section", "act-panel hidden");
+  panel.setAttribute("role", "dialog"); panel.setAttribute("aria-label", def.name);
+  const head = el("header", "act-head"), titles = el("div", "act-titles"), sub = el("small");
+  titles.append(el("b", "", def.name), sub);
+  const btn = (text, cls) => { const b = el("button", cls, text); b.type = "button"; return b; };
+  const float = btn("Flutuar", "act-hbtn"), min = btn("Recolher", "act-hbtn"), end = btn("Encerrar", "act-hbtn danger");
+  head.append(el("span", "act-ico", def.icon), titles, float, min, end);
+  const body = el("div", "act-body");
+  panel.append(head, body);
+  const pill = btn("", "act-pill hidden"), pText = el("span");
+  pill.append(el("span", "act-pill-ico", def.icon), pText);
+  document.body.append(panel);
+  ui.pills.append(pill);
+  // cada janela nasce um pouco deslocada para não cobrir a outra
+  const k = GAMES.indexOf(def);
+  if (k && innerWidth > 720) { panel.style.right = "auto"; panel.style.left = Math.max(8, innerWidth - 560 * (k + 1) - 32) + "px"; panel.style.top = 16 + k * 24 + "px"; }
+
+  const slot = { id: def.id, def, panel, body, sub, float, pill, pText, open: false, win: null, inst: null };
+
+  // arraste pela barra de título
+  let drag = null;
+  panel.addEventListener("pointerdown", () => front(slots.get(def.id)), true);
+  head.addEventListener("pointerdown", e => {
+    if (slot.win || e.button !== 0 || e.target.closest("button")) return;
+    const r = panel.getBoundingClientRect();
+    Object.assign(panel.style, { left: r.left + "px", top: r.top + "px", right: "auto", animation: "none" });
+    drag = { id: e.pointerId, x: e.clientX - r.left, y: e.clientY - r.top };
+    head.setPointerCapture?.(e.pointerId);
+    e.preventDefault();
+  });
+  head.addEventListener("pointermove", e => {
+    if (drag?.id !== e.pointerId) return;
+    panel.style.left = Math.max(8, Math.min(e.clientX - drag.x, innerWidth - panel.offsetWidth - 8)) + "px";
+    panel.style.top = Math.max(8, Math.min(e.clientY - drag.y, innerHeight - panel.offsetHeight - 8)) + "px";
+  });
+  head.onpointerup = head.onpointercancel = () => { drag = null; };
+
+  float.onclick = () => slot.win ? closeFloating(slot) : openFloating(slot);
+  min.onclick = () => { closeFloating(slot); slot.open = false; paintSlot(slot); };
+  pill.onclick = () => show(def.id);
+  const reset = () => { delete end.dataset.sure; end.textContent = "Encerrar"; };
+  end.onclick = () => {
+    const quit = slot.inst?.canQuit?.();
+    if (end.dataset.sure) { reset(); return quit ? slot.inst.quit() : endActivity(def.id); }
+    end.dataset.sure = "1"; end.textContent = quit ? "Perder a partida?" : "Confirmar?";
+    setTimeout(reset, 3000);
+  };
+  return slot;
 }
 
-function closeFloating() {
-  const w = pipWindow;
-  pipWindow = null;
-  if (w && !w.closed) w.close();
-  restoreFloating();
+function closeFloating(slot) {
+  const w = slot.win;
+  if (!w) return;
+  slot.win = null;
+  slot.panel.classList.remove("floating");
+  document.body.append(slot.panel);
+  slot.float.textContent = "Flutuar";
+  if (!w.closed) w.close();
 }
 
-async function toggleFloating() {
-  if (pipWindow && !pipWindow.closed) { pipWindow.focus(); return; }
+// A janela "sempre no topo" do navegador é uma só: os outros jogos abrem em pop-up comum.
+async function openFloating(slot) {
   const dpp = window.documentPictureInPicture;
-  if (!dpp?.requestWindow) {
-    return toast("Seu navegador não suporta janela flutuante. Use Chrome/Edge atualizado.");
-  }
+  const usePip = dpp?.requestWindow && ![...slots.values()].some(s => s.pip && s.win);
   try {
-    const r = ui.panel.getBoundingClientRect();
-    const w = await dpp.requestWindow({
-      width: 420,
-      height: 600
-    });
+    const w = usePip
+      ? await dpp.requestWindow({ width: 420, height: 600 })
+      : window.open("", "papo-" + slot.id, "popup,width=420,height=600");
+    if (!w) return toast("O navegador bloqueou o pop-up. Permita pop-ups para este site.");
+    w.document.head.replaceChildren();
     for (const node of document.head.querySelectorAll('link[rel="stylesheet"], style')) {
       const clone = node.cloneNode(true);
       if (clone.tagName === "LINK") clone.href = node.href;
       w.document.head.append(clone);
     }
-    w.document.title = "Papo — Jogos";
+    w.document.title = `Papo — ${slot.def.name}`;
     const theme = document.documentElement.getAttribute("data-theme") || "aurora";
     w.document.documentElement.setAttribute("data-theme", theme);
     w.document.body.setAttribute("data-theme", theme);
-    w.document.body.style.margin = "0";
-    w.document.body.style.minHeight = "100vh";
-    w.document.body.style.background = "var(--panel)";
-    w.document.body.style.color = "var(--text)";
-    ui.panel.classList.add("floating");
-    w.document.body.append(ui.panel);
-    pipWindow = w;
-    ui.float.textContent = "Voltar";
-    ui.float.title = "Voltar para a aba principal";
-    w.addEventListener("pagehide", restoreFloating, { once: true });
+    Object.assign(w.document.body.style, { margin: "0", minHeight: "100vh", background: "var(--panel)", color: "var(--text)" });
+    slot.panel.classList.add("floating");
+    w.document.body.replaceChildren(slot.panel);
+    slot.win = w; slot.pip = !!usePip;
+    slot.float.textContent = "Voltar";
+    w.addEventListener("pagehide", () => { if (slot.win === w) closeFloating(slot); }, { once: true });
   } catch (e) {
     console.warn("Janela flutuante:", e);
     toast("Não foi possível abrir a janela flutuante.");
   }
 }
 
-function paintPanel() {
-  const slot = slots.get(active);
-  if (!ui || !slot) return;
-  ui.panel.classList.toggle("hidden", !panelOpen);
-  ui.pill.classList.toggle("hidden", panelOpen);
-  ui.icon.textContent = slot.def.icon;
-  ui.title.textContent = slot.def.name;
-  ui.sub.textContent = `Iniciado por ${slot.sess.byName}`;
-  ui.tabs.replaceChildren();
-  let alert = null;
-  slots.forEach(s => {
-    s.body.hidden = s !== slot;
-    const p = s.inst.pill?.(parse(s.sess)) || { text: "ao vivo" };
-    if (p.attn) alert ||= { s, p };
-    const b = el("button", "act-tab" + (s === slot ? " on" : "") + (p.attn ? " attn" : ""), `${s.def.icon} ${s.def.name}`);
-    b.type = "button"; b.title = p.text; b.onclick = () => show(s.id);
-    ui.tabs.append(b);
-  });
-  if (slots.size < GAMES.length) {
-    const add = el("button", "act-tab act-trigger act-add", "+ Jogo"); add.type = "button";
-    add.onclick = e => { e.stopPropagation(); openPicker(add); };
-    ui.tabs.append(add);
-  }
-  const top = alert || { s: slot, p: slot.inst.pill?.(parse(slot.sess)) || { text: "ao vivo" } };
-  ui.pIcon.textContent = top.s.def.icon;
-  ui.pText.textContent = `${top.s.def.name} · ${top.p.text}`;
-  ui.pill.classList.toggle("attn", !!alert);
-  ui.pill.onclick = () => show(top.s.id);
+function paintSlot(slot) {
+  slot.panel.classList.toggle("hidden", !slot.open);
+  slot.pill.classList.toggle("hidden", slot.open);
+  slot.sub.textContent = `Iniciado por ${slot.sess.byName}`;
+  const p = slot.inst.pill?.(parse(slot.sess)) || { text: "ao vivo" };
+  slot.pText.textContent = `${slot.def.name} · ${p.text}`;
+  slot.pill.classList.toggle("attn", !!p.attn);
   paintLive();
 }
 
@@ -464,7 +417,6 @@ function paintLive() {
 
 /* ---------- menu de jogos ---------- */
 let anchor = null;
-let pipWindow = null;
 
 function openPicker(btn) {
   ensureUI();
@@ -483,7 +435,7 @@ function openPicker(btn) {
     b.onclick = () => start(def);
     pop.append(b);
   }
-  pop.append(el("p", "act-more", "Dá para deixar vários jogos abertos ao mesmo tempo."));
+  pop.append(el("p", "act-more", "Cada jogo abre na sua própria janela."));
   pop.classList.remove("hidden");
   placePop();
 }
