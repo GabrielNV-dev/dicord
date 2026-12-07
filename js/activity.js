@@ -80,6 +80,7 @@ function teardown() {
 }
 
 function clearGame() {
+  if (pipWindow) closeFloating();
   game?.inst?.destroy?.();
   game = null; sess = null; panelOpen = false;
   if (ui) { ui.panel.classList.add("hidden"); ui.pill.classList.add("hidden"); ui.body.replaceChildren(); }
@@ -240,9 +241,10 @@ function ensureUI() {
   const head = el("header", "act-head");
   const icon = el("span", "act-ico"), titles = el("div", "act-titles"), title = el("b"), sub = el("small");
   titles.append(title, sub);
+  const float = el("button", "act-hbtn", "Flutuar"); float.type = "button"; float.title = "Abrir em janela flutuante";
   const min = el("button", "act-hbtn", "Recolher"); min.type = "button"; min.title = "Recolher (a atividade continua)";
   const end = el("button", "act-hbtn danger", "Encerrar"); end.type = "button"; end.title = "Encerrar para todos";
-  head.append(icon, titles, min, end);
+  head.append(icon, titles, float, min, end);
   const body = el("div", "act-body");
   panel.append(head, body);
 
@@ -253,14 +255,18 @@ function ensureUI() {
   const pop = el("div", "act-pop hidden"); pop.setAttribute("role", "dialog"); pop.setAttribute("aria-label", "Atividades");
 
   document.body.append(panel, pill, pop);
-  ui = { panel, icon, title, sub, body, min, end, pill, pIcon, pText, pop };
+  ui = { panel, icon, title, sub, body, float, min, end, pill, pIcon, pText, pop };
 
   // Arraste pela barra de título; os botões continuam clicáveis normalmente.
   let drag = null;
-  const clamp = (x, y) => ({
-    x: Math.max(8, Math.min(x, innerWidth - panel.offsetWidth - 8)),
-    y: Math.max(8, Math.min(y, innerHeight - panel.offsetHeight - 8))
-  });
+  const viewport = () => panel.ownerDocument.defaultView || window;
+  const clamp = (x, y) => {
+    const w = viewport();
+    return {
+      x: Math.max(8, Math.min(x, w.innerWidth - panel.offsetWidth - 8)),
+      y: Math.max(8, Math.min(y, w.innerHeight - panel.offsetHeight - 8))
+    };
+  };
   head.addEventListener("pointerdown", e => {
     if (e.button !== 0 || e.target.closest("button")) return;
     const r = panel.getBoundingClientRect();
@@ -284,7 +290,8 @@ function ensureUI() {
   head.addEventListener("pointerup", stopDrag);
   head.addEventListener("pointercancel", stopDrag);
 
-  min.onclick = () => { panelOpen = false; paintPanel(); };
+  float.onclick = () => toggleFloating();
+  min.onclick = () => { if (pipWindow) closeFloating(); panelOpen = false; paintPanel(); };
   pill.onclick = () => { panelOpen = true; paintPanel(); };
   end.onclick = () => {
     if (end.dataset.sure) { delete end.dataset.sure; end.textContent = "Encerrar"; return endActivity(); }
@@ -297,6 +304,54 @@ function ensureUI() {
   document.addEventListener("keydown", e => { if (e.key === "Escape") closePicker(); });
   addEventListener("resize", () => { if (anchor && !ui.pop.classList.contains("hidden")) placePop(); });
   return ui;
+}
+
+function restoreFloating() {
+  if (!ui?.panel || ui.panel.ownerDocument === document) {
+    pipWindow = null;
+    if (ui?.float) { ui.float.textContent = "Flutuar"; ui.float.title = "Abrir em janela flutuante"; }
+    return;
+  }
+  document.body.append(ui.panel);
+  pipWindow = null;
+  if (ui.float) { ui.float.textContent = "Flutuar"; ui.float.title = "Abrir em janela flutuante"; }
+}
+
+function closeFloating() {
+  const w = pipWindow;
+  pipWindow = null;
+  if (w && !w.closed) w.close();
+  restoreFloating();
+}
+
+async function toggleFloating() {
+  if (pipWindow && !pipWindow.closed) { pipWindow.focus(); return; }
+  const dpp = window.documentPictureInPicture;
+  if (!dpp?.requestWindow) {
+    return toast("Seu navegador não suporta janela flutuante. Use Chrome/Edge atualizado.");
+  }
+  try {
+    const r = ui.panel.getBoundingClientRect();
+    const w = await dpp.requestWindow({
+      width: Math.max(380, Math.round(r.width)),
+      height: Math.max(300, Math.round(r.height))
+    });
+    for (const node of document.head.querySelectorAll('link[rel="stylesheet"], style')) {
+      w.document.head.append(node.cloneNode(true));
+    }
+    w.document.title = "Papo — Xadrez";
+    w.document.body.style.margin = "0";
+    w.document.body.style.minHeight = "100vh";
+    w.document.body.style.background = "#14112a";
+    w.document.body.append(ui.panel);
+    pipWindow = w;
+    ui.float.textContent = "Voltar";
+    ui.float.title = "Voltar para a aba principal";
+    w.addEventListener("pagehide", restoreFloating, { once: true });
+  } catch (e) {
+    console.warn("Janela flutuante:", e);
+    toast("Não foi possível abrir a janela flutuante.");
+  }
 }
 
 function paintPanel() {
@@ -319,6 +374,7 @@ function paintLive() {
 
 /* ---------- menu de jogos ---------- */
 let anchor = null;
+let pipWindow = null;
 
 function openPicker(btn) {
   ensureUI();
