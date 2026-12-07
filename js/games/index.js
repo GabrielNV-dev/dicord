@@ -32,6 +32,7 @@
    ========================================================== */
 import chess from "./chess-ui.js";
 import battleship from "./battleship-ui.js";
+import { table, damas, reversi, lig4, velha, ppt } from "./classics.js";
 
-export const GAMES = [chess, battleship];
+export const GAMES = [chess, battleship, ...[damas, reversi, lig4, velha, ppt].map(table)];
 export const gameById = id => GAMES.find(g => g.id === id);

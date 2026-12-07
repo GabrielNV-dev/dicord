@@ -323,7 +323,7 @@ function makeWindow(def) {
   ui.pills.append(pill);
   // cada janela nasce um pouco deslocada para não cobrir a outra
   const k = GAMES.indexOf(def);
-  if (k && innerWidth > 720) { panel.style.right = "auto"; panel.style.left = Math.max(8, innerWidth - 560 * (k + 1) - 32) + "px"; panel.style.top = 16 + k * 24 + "px"; }
+  if (k && innerWidth > 720) { panel.style.right = 16 + k * 48 + "px"; panel.style.top = 16 + k * 24 + "px"; }
 
   const slot = { id: def.id, def, panel, body, sub, float, pill, pText, open: false, win: null, inst: null };
 

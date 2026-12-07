@@ -174,3 +174,28 @@
 /* ---------- uma janela por jogo ---------- */
 .act-pills{position:fixed;z-index:1150;top:14px;right:16px;display:grid;justify-items:end;gap:8px}
 .act-pills .act-pill{position:static}
+
+/* ---------- jogos clássicos ---------- */
+.act-pop{max-height:calc(100vh - 16px);overflow-y:auto}
+.mg{display:grid;gap:8px;justify-items:center;text-align:center}
+.mg-board{display:grid;gap:2px;padding:4px;border-radius:10px;background:#1c1833;width:min(100%,calc(100vh - 250px));min-width:220px}
+.mg-cell,.mg-cell:hover{position:relative;aspect-ratio:1;display:grid;place-items:center;min-width:0;min-height:0;padding:0;border-radius:4px;background:#d9d3ee;container-type:inline-size}
+.mg-cell.dk{background:#6c5a99}
+.mg-reversi .mg-cell{background:#237a52}
+.mg-lig4 .mg-board{background:#1d4fbf}
+.mg-lig4 .mg-cell{background:#0f2557;border-radius:50%}
+.mg-cell.sel{box-shadow:inset 0 0 0 3px #2ee6a0}
+.mg-damas .mg-cell.can{box-shadow:inset 0 0 0 2px #ffd54a}
+.mg-damas .mg-cell.sel{box-shadow:inset 0 0 0 4px #2ee6a0}
+.mg-cell.hint::after{content:"";position:absolute;width:28%;height:28%;border-radius:50%;background:rgba(255,255,255,.6)}
+.mg-disc{display:grid;place-items:center;width:80%;aspect-ratio:1;border-radius:50%;font-size:50cqw;color:#e0a500;box-shadow:inset 0 -3px 0 rgba(0,0,0,.3),0 2px 3px rgba(0,0,0,.4)}
+.mg-disc.p0{background:#fff}
+.mg-disc.p1{background:#17171d}
+.mg-reversi .p0{background:#17171d}.mg-reversi .p1{background:#fff}
+.mg-lig4 .p0{background:#ef4056}.mg-lig4 .p1{background:#ffd23f}
+.mg-xo{font-size:60cqw;font-weight:800;color:#6b46e5}.mg-xo.p1{color:#e0435a}
+.mg-velha .mg-board{width:min(100%,320px)}
+.mg-hands{display:flex;gap:10px}
+.mg-hands button{font-size:42px;padding:10px 16px;background:var(--panel2)}
+.mg-hands button.on{box-shadow:0 0 0 3px var(--accent)}
+.mg-hands button:disabled{opacity:.55}
