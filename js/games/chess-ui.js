@@ -67,7 +67,7 @@ export default {
     const me = () => api.me;
     const mySide = () => sideOf(data, me().uid);
     const bothSeated = () => !!(data.white && data.black);
-    const ratingOf = seat => seat ? (ratings[seat.uid] ?? 1200) : 1200;
+    const ratingOf = seat => seat ? (ratings[seat.uid] ?? 400) : 400;
     async function refreshRatings(d) {
       const ids = [d.white?.uid, d.black?.uid].filter(Boolean);
       const key = ids.join("|");
@@ -101,7 +101,7 @@ export default {
         const R = E.replay(d.moves);
         if (!R.legal.some(x => E.moveStr(x) === str)) return null;
         const moves = [...d.moves, str], R2 = E.replay(moves);
-        const nd = { ...d, moves, draw: null };
+        const nd = { ...d, moves, draw: null, swap: null };
         if (R2.status.over) nd.over = { reason: R2.status.reason, winner: R2.status.winner };
         return nd;
       }, undo);
@@ -115,7 +115,23 @@ export default {
       nd[color === "w" ? "white" : "black"] = mine;
       return nd;
     });
-    const swapSides = () => run(d => (d.moves.length || !sideOf(d, me().uid)) ? null : { ...d, white: d.black, black: d.white });
+    // trocar de cor: um pede, o outro aceita (sozinho na mesa, troca direto)
+    const askSwap = () => run(d => {
+      if (d.moves.length || d.over || !sideOf(d, me().uid)) return null;
+      return d.white && d.black ? { ...d, swap: me().uid } : { ...d, white: d.black, black: d.white, swap: null };
+    });
+    const answerSwap = accept => run(d => {
+      if (!d.swap || d.swap === me().uid || !sideOf(d, me().uid) || d.moves.length) return null;
+      return accept ? { ...d, white: d.black, black: d.white, swap: null } : { ...d, swap: null };
+    });
+    const opponent = () => mySide() === "w" ? data.black?.uid : data.white?.uid;
+    const claim = () => run(d => {
+      const s = sideOf(d, me().uid);
+      return s && !d.over && d.moves.length && api.isGone((s === "w" ? d.black : d.white)?.uid)
+        ? { ...d, over: { reason: "abandon", winner: s }, draw: null } : null;
+    });
+    const declineRematch = () => run(d => d.rematch && sideOf(d, me().uid) ? { ...d, rematch: null } : null);
+    const canQuit = () => !!data && !!mySide() && bothSeated() && data.moves.length > 0 && !endOf(replayCached(data.moves));
     const resign = () => run(d => {
       const s = sideOf(d, me().uid);
       if (!s || d.over || !d.white || !d.black) return null;
@@ -128,7 +144,9 @@ export default {
       return accept ? { ...d, over: { reason: "agreement", winner: null }, draw: null } : { ...d, draw: null };
     });
     const rematch = () => run(d => (d.over || replayCached(d.moves).status.over) && sideOf(d, me().uid)
-      ? { moves: [], white: d.black, black: d.white, over: null, draw: null, n: (d.n || 1) + 1 } : null);
+      ? (d.white && d.black && (!d.rematch || d.rematch === me().uid)
+        ? { ...d, rematch: me().uid }       // primeiro pede; só começa quando o outro aceitar
+        : { moves: [], white: d.black, black: d.white, over: null, draw: null, n: (d.n || 1) + 1 }) : null);
 
     /* ---------- tabuleiro ---------- */
     function onSquare(s) {
@@ -253,6 +271,7 @@ export default {
     function statusText(R, end) {
       const nm = c => (c === "w" ? data.white : data.black)?.name || COLOR_PT[c];
       if (end) {
+        if (end.reason === "abandon") return `${nm(E.other(end.winner))} saiu da partida. ${nm(end.winner)} vence! 🏆`;
         if (end.reason === "resign") return `${nm(E.other(end.winner))} desistiu. ${nm(end.winner)} vence! 🏆`;
         if (end.winner) return `${REASON[end.reason] || "Fim de jogo."} ${nm(end.winner)} (${COLOR_PT[end.winner]}) vence! 🏆`;
         return REASON[end.reason] || "Empate.";
@@ -270,7 +289,14 @@ export default {
       const add = (text, cls, fn) => { const b = h("button", cls || "", text); b.type = "button"; b.onclick = e => { e.stopPropagation(); fn(b); }; actions.append(b); return b; };
       const s = mySide();
       add("↻ Virar tabuleiro", "ghost", () => { flip = !flip; sel = -1; render(); });
-      if (s && !data.moves.length && !end && (data.white || data.black)) add("⇄ Trocar de cor", "ghost", swapSides);
+      if (s && !data.moves.length && !end) {
+        if (data.swap && data.swap !== me().uid && bothSeated()) {
+          add("Aceitar troca de cor", "primary", () => answerSwap(true));
+          add("Recusar", "ghost", () => answerSwap(false));
+        } else if (data.swap === me().uid && bothSeated()) {
+          add("Aguardando permissão…", "ghost", () => {}).disabled = true;
+        } else add(bothSeated() ? "⇄ Pedir troca de cor" : "⇄ Trocar de cor", "ghost", askSwap);
+      }
       if (s && bothSeated() && !end && data.moves.length) {
         if (data.draw && data.draw !== s) {
           add("Aceitar empate", "primary", () => answerDraw(true));
@@ -286,7 +312,14 @@ export default {
           setTimeout(() => { if (b.isConnected) { delete b.dataset.sure; b.textContent = "Desistir"; } }, 3000);
         });
       }
-      if (s && end) add("Revanche (trocar cores)", "primary", rematch);
+      if (s && end) {
+        if (data.rematch === me().uid) add("Aguardando o outro aceitar…", "ghost", () => {}).disabled = true;
+        else if (data.rematch) {
+          add("Aceitar revanche (trocar cores)", "primary", rematch);
+          add("Recusar", "ghost", declineRematch);
+        } else add("Pedir revanche (trocar cores)", "primary", rematch);
+      }
+      if (canQuit() && api.isGone(opponent())) add("Reivindicar vitória", "primary", claim);
     }
 
     function drawMoves(R) {
@@ -343,9 +376,11 @@ export default {
             .finally(() => { ratingPending = false; });
         }
       },
+      canQuit, opponent, quit: resign,
       pill(d) {
+        if (d.swap && d.swap !== me().uid && sideOf(d, me().uid) && !d.moves.length) return { text: "pedido de troca de cor", attn: true };
         const R = replayCached(d.moves), s = sideOf(d, me().uid), over = d.over || R.status.over;
-        if (over) return { text: "fim de jogo", attn: false };
+        if (over) return d.rematch && s && d.rematch !== me().uid ? { text: "pedido de revanche", attn: true } : { text: "fim de jogo", attn: false };
         if (!d.white || !d.black) return { text: s ? "esperando adversário" : "vaga aberta", attn: !s };
         if (d.draw && s && d.draw !== s) return { text: "empate proposto", attn: true };
         if (s && R.pos.turn === s) return { text: "sua vez", attn: true };

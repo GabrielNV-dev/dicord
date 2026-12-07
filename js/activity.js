@@ -23,12 +23,12 @@
    ao mesmo tempo nunca estragam o estado. Os jogos ficam em js/games/.
    ========================================================== */
 import { db } from "./firebase.js";
-import { doc, onSnapshot, setDoc, deleteDoc, getDoc, runTransaction, serverTimestamp }
+import { doc, collection, onSnapshot, setDoc, deleteDoc, getDoc, runTransaction, serverTimestamp }
   from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
 import { $, toast } from "./utils.js";
 import { state } from "./state.js";
 import { sfx } from "./sound.js";
-import { callInfo } from "./call.js";
+import { callInfo, hangup } from "./call.js";
 import { roomInfo } from "./groupcall.js";
 import { GAMES, gameById } from "./games/index.js";
 
@@ -63,10 +63,13 @@ function currentContext() {
 function sync() {
   const next = state.me ? currentContext() : null;
   if ((next?.key || null) === (ctx?.key || null)) return;
+  if (ctx?.key.startsWith("r:")) markLeft();      // saí da ligação em grupo no meio da partida
   teardown();
   ctx = next;
   if (!ctx) return;
   warned = false;
+  if (ctx.key.startsWith("r:")) unsubPeers = onSnapshot(collection(db, ...ctx.path.slice(0, -2), "peers"),
+    s => { present = new Set(s.docs.map(d => d.id)); }, e => console.warn("Presença:", e));
   unsub = onSnapshot(ref(), onSession, err => {
     console.warn("Atividades:", err);
     if (!warned) { warned = true; toast("Sem permissão para atividades. Publique as regras novas do Firestore (firestore.rules)."); }
@@ -75,6 +78,7 @@ function sync() {
 
 function teardown() {
   unsub?.(); unsub = null;
+  unsubPeers?.(); unsubPeers = null; present = null; gone.clear();
   clearGame();
   ctx = null;
 }
@@ -122,14 +126,62 @@ function onSession(snap) {
   paintPanel();
 }
 
-const START_RATING = 1200;
+/* ---------- presença e abandono ---------- */
+let unsubPeers = null, present = null;
+const gone = new Map();                 // uid -> desde quando sumiu da ligação
+const GONE_MS = 15000;                  // tolerância para queda rápida ou recarregar
+const LEFT = "papo-abandono";
+function isGone(uid) {
+  if (!present || present.has(uid)) { gone.delete(uid); return false; }
+  if (!gone.has(uid)) {
+    gone.set(uid, Date.now());
+    setTimeout(() => { if (game && sess) game.inst?.update(parse(sess), sess); }, GONE_MS + 200);
+  }
+  return Date.now() - gone.get(uid) >= GONE_MS;
+}
+// anota a derrota no aparelho (funciona mesmo fechando a aba) e aplica assim que der
+function markLeft() {
+  const opponent = game?.inst?.canQuit?.() && game.inst.opponent();
+  if (!opponent || !state.me) return;
+  try { localStorage.setItem(LEFT, JSON.stringify({ uid: state.me.uid, opponent, key: SEASON + game.sid + ":" + (parse(sess)?.n || 1) })); } catch (e) {}
+  setTimeout(applyLeft, 500);
+}
+async function applyLeft() {
+  try {
+    const p = JSON.parse(localStorage.getItem(LEFT) || "null");
+    if (!p || p.uid !== state.me?.uid) return;
+    const other = await getRating(p.opponent), r = doc(db, "ratings", p.uid);
+    await runTransaction(db, async tx => {
+      const old = current((await tx.get(r)).data());
+      if (old.lastSid !== p.key) tx.set(r, nextRecord(old, other, 0, p.key));
+    });
+    localStorage.removeItem(LEFT);
+  } catch (e) { console.warn("Abandono:", e); }
+}
+function nextRecord(old, opponentRating, score, key) {
+  const rating = Math.max(100, Math.round(Number(old.rating) || START_RATING));
+  const expected = 1 / (1 + 10 ** ((opponentRating - rating) / 400));
+  const n = k => Number(old[k]) || 0;
+  return {
+    rating: Math.max(100, Math.round(rating + RATING_K * (score - expected))),
+    games: n("games") + 1, wins: n("wins") + (score === 1 ? 1 : 0),
+    draws: n("draws") + (score === 0.5 ? 1 : 0), losses: n("losses") + (score === 0 ? 1 : 0),
+    lastSid: key, updatedAt: serverTimestamp()
+  };
+}
+
+const START_RATING = 400;
+// registros sem esta marca são da escala antiga (1200) e recomeçam em 400.
+// Vai dentro de lastSid para não exigir mudança nas regras do Firestore.
+const SEASON = "v400:";
+const current = d => String(d?.lastSid || "").startsWith(SEASON) ? d : {};
 const RATING_K = 32;
 
 async function getRating(uid) {
   if (!uid) return START_RATING;
   try {
     const snap = await getDoc(doc(db, "ratings", uid));
-    return snap.exists() ? Math.max(100, Math.round(Number(snap.data().rating) || START_RATING)) : START_RATING;
+    return Math.max(100, Math.round(Number(current(snap.data()).rating) || START_RATING));
   } catch (e) {
     console.warn("Rating:", e);
     return START_RATING;
@@ -140,44 +192,28 @@ async function getRating(uid) {
 async function recordRating({ winner, whiteUid, blackUid }) {
   const me = state.me;
   if (!me || !game || !sess || !whiteUid || !blackUid || ![whiteUid, blackUid].includes(me.uid)) return null;
-  if (sess.rated?.[me.uid]) return getRating(me.uid);
-
+  
   const mine = me.uid;
   const opponent = mine === whiteUid ? blackUid : whiteUid;
   const score = winner ? (winner === (mine === whiteUid ? "w" : "b") ? 1 : 0) : 0.5;
   const opponentRating = await getRating(opponent);
   const ratingRef = doc(db, "ratings", mine);
-  const sid = game.sid;
+  const sid = game.sid, sessionRef = ref();   // guardados: a chamada pode acabar no meio
+  const key = SEASON + sid + ":" + (parse(sess)?.n || 1);   // cada revanche pontua
   let result = null;
 
   await runTransaction(db, async tx => {
-    const ratingSnap = await tx.get(ratingRef);
-    const sessionSnap = await tx.get(ref());
+    const old = current((await tx.get(ratingRef)).data());
+    const sessionSnap = await tx.get(sessionRef);
     if (!sessionSnap.exists() || sessionSnap.data().sid !== sid) return;
-    const old = ratingSnap.exists() ? ratingSnap.data() : {};
-    if (old.lastSid === sid || sessionSnap.data().rated?.[mine]) {
-      result = Math.max(100, Math.round(Number(old.rating) || START_RATING));
+    if (old.lastSid === key || sessionSnap.data().rated?.[mine] === key) {
+      result = Number(old.rating) || START_RATING;
       return;
     }
-    const rating = Math.max(100, Math.round(Number(old.rating) || START_RATING));
-    const expected = 1 / (1 + 10 ** ((opponentRating - rating) / 400));
-    const nextRating = Math.max(100, Math.round(rating + RATING_K * (score - expected)));
-    const games = Number(old.games) || 0;
-    const wins = Number(old.wins) || 0;
-    const draws = Number(old.draws) || 0;
-    const losses = Number(old.losses) || 0;
-    tx.set(ratingRef, {
-      rating: nextRating, games: games + 1,
-      wins: wins + (score === 1 ? 1 : 0),
-      draws: draws + (score === 0.5 ? 1 : 0),
-      losses: losses + (score === 0 ? 1 : 0),
-      lastSid: sid, updatedAt: serverTimestamp()
-    }, { merge: true });
-    tx.update(ref(), {
-      rated: { ...(sessionSnap.data().rated || {}), [mine]: true },
-      updatedAt: serverTimestamp()
-    });
-    result = nextRating;
+    const record = nextRecord(old, opponentRating, score, key);
+    tx.set(ratingRef, record);
+    tx.update(sessionRef, { rated: { ...(sessionSnap.data().rated || {}), [mine]: key }, updatedAt: serverTimestamp() });
+    result = record.rating;
   });
   return result;
 }
@@ -185,7 +221,7 @@ async function recordRating({ winner, whiteUid, blackUid }) {
 function api() {
   return {
     get me() { return state.me; },
-    getRating, recordRating, act, toast, sfx
+    getRating, recordRating, isGone, act, toast, sfx
   };
 }
 
@@ -294,6 +330,12 @@ function ensureUI() {
   min.onclick = () => { if (pipWindow) closeFloating(); panelOpen = false; paintPanel(); };
   pill.onclick = () => { panelOpen = true; paintPanel(); };
   end.onclick = () => {
+    if (game?.inst?.canQuit?.()) {
+      if (end.dataset.sure) { delete end.dataset.sure; end.textContent = "Encerrar"; return game.inst.quit(); }
+      end.dataset.sure = "1"; end.textContent = "Perder a partida?";
+      setTimeout(() => { delete end.dataset.sure; end.textContent = "Encerrar"; }, 3000);
+      return;
+    }
     if (end.dataset.sure) { delete end.dataset.sure; end.textContent = "Encerrar"; return endActivity(); }
     end.dataset.sure = "1"; end.textContent = "Confirmar?";
     setTimeout(() => { if (end.dataset.sure) { delete end.dataset.sure; end.textContent = "Encerrar"; } }, 3000);
@@ -312,6 +354,7 @@ function restoreFloating() {
     if (ui?.float) { ui.float.textContent = "Flutuar"; ui.float.title = "Abrir em janela flutuante"; }
     return;
   }
+  ui.panel.classList.remove("floating");
   document.body.append(ui.panel);
   pipWindow = null;
   if (ui.float) { ui.float.textContent = "Flutuar"; ui.float.title = "Abrir em janela flutuante"; }
@@ -333,22 +376,23 @@ async function toggleFloating() {
   try {
     const r = ui.panel.getBoundingClientRect();
     const w = await dpp.requestWindow({
-      width: Math.max(380, Math.round(r.width)),
-      height: Math.max(300, Math.round(r.height))
+      width: 420,
+      height: 600
     });
     for (const node of document.head.querySelectorAll('link[rel="stylesheet"], style')) {
       const clone = node.cloneNode(true);
       if (clone.tagName === "LINK") clone.href = node.href;
       w.document.head.append(clone);
     }
-    w.document.title = "Papo — Xadrez";
+    w.document.title = `Papo — ${game?.def?.name || "Atividade"}`;
     const theme = document.documentElement.getAttribute("data-theme") || "aurora";
     w.document.documentElement.setAttribute("data-theme", theme);
     w.document.body.setAttribute("data-theme", theme);
     w.document.body.style.margin = "0";
     w.document.body.style.minHeight = "100vh";
-    w.document.body.style.background = "#14112a";
-    w.document.body.style.color = "#ece9ff";
+    w.document.body.style.background = "var(--panel)";
+    w.document.body.style.color = "var(--text)";
+    ui.panel.classList.add("floating");
     w.document.body.append(ui.panel);
     pipWindow = w;
     ui.float.textContent = "Voltar";
@@ -393,13 +437,13 @@ function openPicker(btn) {
   const pop = ui.pop;
   pop.replaceChildren();
   const head = el("div", "act-pop-head");
-  head.append(el("b", "", "Atividades"), el("small", "", "Jogue com quem está na chamada"));
+  head.append(el("b", "", "🎮 Jogos"), el("small", "", "Escolha um para jogar com a chamada"));
   pop.append(head);
   for (const def of GAMES) {
-    const b = el("button", "act-card"); b.type = "button";
+    const b = el("button", "act-card act-" + def.id); b.type = "button";
     const ic = el("span", "act-card-ico", def.icon), tx = el("span", "act-card-tx");
-    tx.append(el("b", "", def.name), el("small", "", def.blurb));
-    b.append(ic, tx);
+    tx.append(el("b", "", def.name), el("small", "", def.blurb), el("em", "act-tag", "2 jogadores"));
+    b.append(ic, tx, el("span", "act-play", "Jogar"));
     b.onclick = () => start(def);
     pop.append(b);
   }
@@ -427,6 +471,18 @@ function closePicker() { ui?.pop.classList.add("hidden"); }
 
 /* ---------- ligar tudo ---------- */
 export function initActivities() {
+  // desligar a chamada 1:1 no meio da partida: desiste primeiro, para o outro receber a vitória
+  let sure = 0;
+  document.addEventListener("click", async e => {
+    if (!e.target.closest?.("#c-end") || !game?.inst?.canQuit?.()) return;
+    e.stopPropagation();
+    if (Date.now() - sure > 4000) { sure = Date.now(); return toast("Sair agora conta como derrota. Clique de novo para confirmar."); }
+    markLeft();
+    await Promise.race([game.inst.quit(), new Promise(r => setTimeout(r, 3000))]);
+    setTimeout(hangup, 1200);
+  }, true);
+  addEventListener("beforeunload", e => { if (game?.inst?.canQuit?.()) { e.preventDefault(); e.returnValue = ""; } });
+  addEventListener("pagehide", markLeft, true);   // antes de a chamada ser desfeita
   for (const id of ["c-act", "vp-act"]) {
     const b = $(id);
     b.classList.add("act-trigger");
@@ -441,6 +497,7 @@ export function initActivities() {
 }
 
 export function startActivities() {
+  applyLeft();
   sync();
   clearInterval(timer);
   timer = setInterval(sync, 1000);     // a chamada 1:1 só vira "conectada" depois de um tempo; a sala do grupo ganha id depois de entrar
