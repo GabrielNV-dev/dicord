@@ -23,7 +23,7 @@
    ao mesmo tempo nunca estragam o estado. Os jogos ficam em js/games/.
    ========================================================== */
 import { db } from "./firebase.js";
-import { doc, onSnapshot, setDoc, deleteDoc, runTransaction, serverTimestamp }
+import { doc, onSnapshot, setDoc, deleteDoc, getDoc, runTransaction, serverTimestamp }
   from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
 import { $, toast } from "./utils.js";
 import { state } from "./state.js";
@@ -121,10 +121,70 @@ function onSession(snap) {
   paintPanel();
 }
 
+const START_RATING = 1200;
+const RATING_K = 32;
+
+async function getRating(uid) {
+  if (!uid) return START_RATING;
+  try {
+    const snap = await getDoc(doc(db, "ratings", uid));
+    return snap.exists() ? Math.max(100, Math.round(Number(snap.data().rating) || START_RATING)) : START_RATING;
+  } catch (e) {
+    console.warn("Rating:", e);
+    return START_RATING;
+  }
+}
+
+// Cada jogador grava apenas o próprio rating. O sid da partida impede pontuar duas vezes.
+async function recordRating({ winner, whiteUid, blackUid }) {
+  const me = state.me;
+  if (!me || !game || !sess || !whiteUid || !blackUid || ![whiteUid, blackUid].includes(me.uid)) return null;
+  if (sess.rated?.[me.uid]) return getRating(me.uid);
+
+  const mine = me.uid;
+  const opponent = mine === whiteUid ? blackUid : whiteUid;
+  const score = winner ? (winner === (mine === whiteUid ? "w" : "b") ? 1 : 0) : 0.5;
+  const opponentRating = await getRating(opponent);
+  const ratingRef = doc(db, "ratings", mine);
+  const sid = game.sid;
+  let result = null;
+
+  await runTransaction(db, async tx => {
+    const ratingSnap = await tx.get(ratingRef);
+    const sessionSnap = await tx.get(ref());
+    if (!sessionSnap.exists() || sessionSnap.data().sid !== sid) return;
+    const old = ratingSnap.exists() ? ratingSnap.data() : {};
+    if (old.lastSid === sid || sessionSnap.data().rated?.[mine]) {
+      result = Math.max(100, Math.round(Number(old.rating) || START_RATING));
+      return;
+    }
+    const rating = Math.max(100, Math.round(Number(old.rating) || START_RATING));
+    const expected = 1 / (1 + 10 ** ((opponentRating - rating) / 400));
+    const nextRating = Math.max(100, Math.round(rating + RATING_K * (score - expected)));
+    const games = Number(old.games) || 0;
+    const wins = Number(old.wins) || 0;
+    const draws = Number(old.draws) || 0;
+    const losses = Number(old.losses) || 0;
+    tx.set(ratingRef, {
+      rating: nextRating, games: games + 1,
+      wins: wins + (score === 1 ? 1 : 0),
+      draws: draws + (score === 0.5 ? 1 : 0),
+      losses: losses + (score === 0 ? 1 : 0),
+      lastSid: sid, updatedAt: serverTimestamp()
+    }, { merge: true });
+    tx.update(ref(), {
+      rated: { ...(sessionSnap.data().rated || {}), [mine]: true },
+      updatedAt: serverTimestamp()
+    });
+    result = nextRating;
+  });
+  return result;
+}
+
 function api() {
   return {
     get me() { return state.me; },
-    act, toast, sfx
+    getRating, recordRating, act, toast, sfx
   };
 }
 
@@ -157,7 +217,7 @@ async function start(def) {
     await setDoc(ref(), {
       sid: rid(), game: def.id, by: me.uid, byName: me.username,
       names: { [me.uid]: me.username },
-      data: JSON.stringify(def.init(me)), rev: 1, updatedAt: serverTimestamp()
+      data: JSON.stringify(def.init(me)), rated: {}, rev: 1, updatedAt: serverTimestamp()
     });
   } catch (e) {
     console.error(e);

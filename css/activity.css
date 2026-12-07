@@ -52,7 +52,7 @@
 .ch-chip.b{background:#16161b}
 .ch-pname{display:grid;min-width:0}
 .ch-pname b{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.ch-pname small{color:var(--muted);font-size:12px}
+.ch-pname small{color:var(--muted);font-size:12px;font-variant-numeric:tabular-nums}
 .ch-free{color:var(--muted)}
 .ch-caps{flex:1;display:flex;align-items:center;flex-wrap:wrap;gap:0;min-width:0;font-size:17px;line-height:1}
 .ch-caps .pc{margin-right:-4px}

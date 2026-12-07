@@ -48,7 +48,8 @@ export default {
 
   mount(root, api) {
     let data = null, sel = -1, flip = false, pending = null, pendingBase = 0, promo = null, pendingTimer = 0;
-    let lastLen = -1, lastOver = false;
+    let lastLen = -1, lastOver = false, ratingKey = "", ratingPending = false;
+    const ratings = Object.create(null);
 
     root.classList.add("chess");
     const wrap = h("div", "ch-wrap");
@@ -66,6 +67,16 @@ export default {
     const me = () => api.me;
     const mySide = () => sideOf(data, me().uid);
     const bothSeated = () => !!(data.white && data.black);
+    const ratingOf = seat => seat ? (ratings[seat.uid] ?? 1200) : 1200;
+    async function refreshRatings(d) {
+      const ids = [d.white?.uid, d.black?.uid].filter(Boolean);
+      const key = ids.join("|");
+      if (!key || key === ratingKey) return;
+      ratingKey = key;
+      const values = await Promise.all(ids.map(uid => api.getRating(uid)));
+      ids.forEach((uid, i) => { ratings[uid] = values[i]; });
+      if (data === d) render();
+    }
 
     function endOf(R) {
       if (data.over) return data.over;
@@ -215,7 +226,7 @@ export default {
       const nameBox = h("div", "ch-pname");
       if (seat) {
         const mine = seat.uid === me().uid;
-        nameBox.append(h("b", "", seat.name + (mine ? " (você)" : "")), h("small", "", color === "w" ? "Brancas" : "Pretas"));
+        nameBox.append(h("b", "", seat.name + (mine ? " (você)" : "")), h("small", "", `${color === "w" ? "Brancas" : "Pretas"} · Rating ${ratingOf(seat)}`));
       } else {
         nameBox.append(h("b", "ch-free", "Lugar livre"), h("small", "", color === "w" ? "Brancas" : "Pretas"));
       }
@@ -321,7 +332,16 @@ export default {
           api.sfx(e.winner ? (s && e.winner === s ? "success" : s ? "declined" : "request") : "request");
         }
         lastOver = over; lastLen = d.moves.length;
+        refreshRatings(d);
         render();
+        if (over && d.white && d.black && !d.rated?.[me().uid] && !ratingPending) {
+          ratingPending = true;
+          const e = d.over || replayCached(d.moves).status;
+          api.recordRating({ winner: e.winner, whiteUid: d.white.uid, blackUid: d.black.uid })
+            .then(next => { if (next) { ratings[me().uid] = next; render(); } })
+            .catch(e => console.warn("Rating:", e))
+            .finally(() => { ratingPending = false; });
+        }
       },
       pill(d) {
         const R = replayCached(d.moves), s = sideOf(d, me().uid), over = d.over || R.status.over;
