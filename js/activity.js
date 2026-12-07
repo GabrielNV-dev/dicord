@@ -337,7 +337,9 @@ async function toggleFloating() {
       height: Math.max(300, Math.round(r.height))
     });
     for (const node of document.head.querySelectorAll('link[rel="stylesheet"], style')) {
-      w.document.head.append(node.cloneNode(true));
+      const clone = node.cloneNode(true);
+      if (clone.tagName === "LINK") clone.href = node.href;
+      w.document.head.append(clone);
     }
     w.document.title = "Papo — Xadrez";
     const theme = document.documentElement.getAttribute("data-theme") || "aurora";
@@ -345,8 +347,8 @@ async function toggleFloating() {
     w.document.body.setAttribute("data-theme", theme);
     w.document.body.style.margin = "0";
     w.document.body.style.minHeight = "100vh";
-    w.document.body.style.background = "var(--bg)";
-    w.document.body.style.color = "var(--text)";
+    w.document.body.style.background = "#14112a";
+    w.document.body.style.color = "#ece9ff";
     w.document.body.append(ui.panel);
     pipWindow = w;
     ui.float.textContent = "Voltar";
