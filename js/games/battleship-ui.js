@@ -125,7 +125,7 @@ export default {
     }
     function shuffle() { randomFleet().forEach((s, i) => draft[i] = s); pick = null; render(); }
     function clear() { draft.fill(null); pick = 0; render(); }
-    const onKey = e => { if (e.key.toLowerCase() === "r" && placing() && !e.ctrlKey && !e.metaKey && !e.target.closest?.("input, textarea, [contenteditable]")) rotate(); };
+    const onKey = e => { if (e.key.toLowerCase() === "r" && !root.hidden && placing() && !e.ctrlKey && !e.metaKey && !e.target.closest?.("input, textarea, [contenteditable]")) rotate(); };
     let keyDoc = null;                     // muda quando a janela flutua
 
     function prepare() {

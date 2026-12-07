@@ -37,8 +37,10 @@ const FRESH_MS = 90 * 1000;            // sessão criada há menos que isso abre
 
 let ctx = null;          // { key, path } da chamada atual
 let unsub = null;
-let sess = null;         // último documento recebido
-let game = null;         // { def, sid, inst }
+const slots = new Map(); // um por jogo aberto: id -> { id, def, sid, sess, inst, body }
+let active = null;       // id do jogo na aba visível
+const quittable = () => [...slots.values()].find(s => s.inst?.canQuit?.());
+const refresh = () => slots.forEach(s => s.inst?.update(parse(s.sess), s.sess));
 let ui = null;
 let panelOpen = false;
 let timer = null;
@@ -47,7 +49,7 @@ let warned = false;
 const el = (tag, cls, text) => { const n = document.createElement(tag); if (cls) n.className = cls; if (text !== undefined) n.textContent = text; return n; };
 const rid = () => Math.random().toString(36).slice(2, 10) + Date.now().toString(36);
 const ms = v => v?.toMillis?.() ?? Date.now();
-const ref = () => doc(db, ...ctx.path);
+const ref = id => doc(db, ...ctx.path.slice(0, -1), id);   // um documento por jogo
 
 const GAMEPAD = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 11h4M8 9v4M15 12h.01M18 10h.01"/><path d="M17.3 5H6.7a4 4 0 0 0-4 3.6C2.6 9.4 2 14.5 2 16a3 3 0 0 0 3 3c1 0 1.500-.5 2-1l1.400-1.400a2 2 0 0 1 1.400-.6h4.400a2 2 0 0 1 1.400.6L17 18c.5.5 1 1 2 1a3 3 0 0 0 3-3c0-1.500-.6-6.600-.7-7.400A4 4 0 0 0 17.300 5z"/></svg>';
 
@@ -70,10 +72,11 @@ function sync() {
   warned = false;
   if (ctx.key.startsWith("r:")) unsubPeers = onSnapshot(collection(db, ...ctx.path.slice(0, -2), "peers"),
     s => { present = new Set(s.docs.map(d => d.id)); }, e => console.warn("Presença:", e));
-  unsub = onSnapshot(ref(), onSession, err => {
+  const subs = GAMES.map(def => onSnapshot(ref(def.id), snap => onSession(def, snap), err => {
     console.warn("Atividades:", err);
     if (!warned) { warned = true; toast("Sem permissão para atividades. Publique as regras novas do Firestore (firestore.rules)."); }
-  });
+  }));
+  unsub = () => subs.forEach(u => u());
 }
 
 function teardown() {
@@ -85,8 +88,8 @@ function teardown() {
 
 function clearGame() {
   if (pipWindow) closeFloating();
-  game?.inst?.destroy?.();
-  game = null; sess = null; panelOpen = false;
+  slots.forEach(s => s.inst?.destroy?.());
+  slots.clear(); active = null; panelOpen = false;
   if (ui) { ui.panel.classList.add("hidden"); ui.pill.classList.add("hidden"); ui.body.replaceChildren(); }
   closePicker();
   paintLive();
@@ -95,34 +98,41 @@ function clearGame() {
 /* ---------- sessão ---------- */
 function parse(d) { try { return JSON.parse(d.data); } catch (e) { return null; } }
 
-function onSession(snap) {
+function dropSlot(id) {
+  const s = slots.get(id);
+  if (!s) return;
+  s.inst?.destroy?.(); s.body.remove(); slots.delete(id);
+  if (active === id) active = slots.keys().next().value || null;
+  if (!slots.size) clearGame(); else paintPanel();
+}
+
+function onSession(def, snap) {
+  const id = def.id;
   if (!snap.exists()) {
-    if (sess) toast("A atividade foi encerrada.");
-    return clearGame();
+    if (slots.has(id)) toast(`${def.name} foi encerrado.`);
+    return dropSlot(id);
   }
   const d = snap.data({ serverTimestamps: "estimate" });
-  if (Date.now() - ms(d.updatedAt) > STALE_MS) return clearGame();   // esquecida: trata como se não existisse
+  if (Date.now() - ms(d.updatedAt) > STALE_MS) return dropSlot(id);   // esquecida
   const data = parse(d);
-  const def = gameById(d.game);
+  if (!data) return;
   const fresh = Date.now() - ms(d.updatedAt) < FRESH_MS;
   ensureUI();
-
-  if (!game || game.sid !== d.sid) {
-    const first = !sess || sess.sid !== d.sid;
-    game?.inst?.destroy?.();
-    ui.body.replaceChildren();
-    sess = d;
-    game = { def, sid: d.sid, inst: null };
-    if (def && data) game.inst = def.mount(ui.body, api());
-    else ui.body.append(el("p", "act-empty", "Esta atividade não é suportada nesta versão do Papo."));
-    ui.icon.textContent = def?.icon || "🎮";
-    ui.title.textContent = def?.name || "Atividade";
-    panelOpen = first && (fresh || d.by === state.me.uid);
-    if (first && d.by !== state.me.uid && fresh) { toast(`${d.byName} começou ${def?.name || "uma atividade"}.`); sfx("open"); }
+  let slot = slots.get(id);
+  if (!slot || slot.sid !== d.sid) {
+    slot?.inst?.destroy?.(); slot?.body.remove();
+    slot = { id, def, sid: d.sid, sess: d, body: el("div", "act-game") };
+    slots.set(id, slot);
+    ui.body.append(slot.body);
+    slot.inst = def.mount(slot.body, api(slot));
+    const mine = d.by === state.me.uid;
+    // não rouba a tela de quem já está jogando outra coisa
+    if (mine || (fresh && !panelOpen)) { active = id; panelOpen = true; }
+    active ||= id;
+    if (!mine && fresh) { toast(`${d.byName} começou ${def.name}.`); sfx("open"); }
   }
-  sess = d;
-  ui.sub.textContent = `Iniciado por ${d.byName}`;
-  if (data) game.inst?.update(data, d);
+  slot.sess = d;
+  slot.inst.update(data, d);
   paintPanel();
 }
 
@@ -135,15 +145,15 @@ function isGone(uid) {
   if (!present || present.has(uid)) { gone.delete(uid); return false; }
   if (!gone.has(uid)) {
     gone.set(uid, Date.now());
-    setTimeout(() => { if (game && sess) game.inst?.update(parse(sess), sess); }, GONE_MS + 200);
+    setTimeout(refresh, GONE_MS + 200);
   }
   return Date.now() - gone.get(uid) >= GONE_MS;
 }
 // anota a derrota no aparelho (funciona mesmo fechando a aba) e aplica assim que der
 function markLeft() {
-  const opponent = game?.inst?.canQuit?.() && game.inst.opponent();
+  const slot = quittable(), opponent = slot?.inst.opponent();
   if (!opponent || !state.me) return;
-  try { localStorage.setItem(LEFT, JSON.stringify({ uid: state.me.uid, opponent, key: SEASON + game.sid + ":" + (parse(sess)?.n || 1) })); } catch (e) {}
+  try { localStorage.setItem(LEFT, JSON.stringify({ uid: state.me.uid, opponent, key: SEASON + slot.sid + ":" + (parse(slot.sess)?.n || 1) })); } catch (e) {}
   setTimeout(applyLeft, 500);
 }
 async function applyLeft() {
@@ -189,17 +199,17 @@ async function getRating(uid) {
 }
 
 // Cada jogador grava apenas o próprio rating. O sid da partida impede pontuar duas vezes.
-async function recordRating({ winner, whiteUid, blackUid }) {
+async function recordRating(slot, { winner, whiteUid, blackUid }) {
   const me = state.me;
-  if (!me || !game || !sess || !whiteUid || !blackUid || ![whiteUid, blackUid].includes(me.uid)) return null;
+  if (!me || !ctx || !slot.sess || !whiteUid || !blackUid || ![whiteUid, blackUid].includes(me.uid)) return null;
   
   const mine = me.uid;
   const opponent = mine === whiteUid ? blackUid : whiteUid;
   const score = winner ? (winner === (mine === whiteUid ? "w" : "b") ? 1 : 0) : 0.5;
   const opponentRating = await getRating(opponent);
   const ratingRef = doc(db, "ratings", mine);
-  const sid = game.sid, sessionRef = ref();   // guardados: a chamada pode acabar no meio
-  const key = SEASON + sid + ":" + (parse(sess)?.n || 1);   // cada revanche pontua
+  const sid = slot.sid, sessionRef = ref(slot.id);   // guardados: a chamada pode acabar no meio
+  const key = SEASON + sid + ":" + (parse(slot.sess)?.n || 1);   // cada revanche pontua
   let result = null;
 
   await runTransaction(db, async tx => {
@@ -218,22 +228,24 @@ async function recordRating({ winner, whiteUid, blackUid }) {
   return result;
 }
 
-function api() {
+function api(slot) {
   return {
     get me() { return state.me; },
-    getRating, recordRating, isGone, act, toast, sfx
+    getRating, isGone, toast, sfx,
+    recordRating: args => recordRating(slot, args),
+    act: fn => act(slot, fn)
   };
 }
 
 // muda o estado do jogo com segurança (transação). fn(estado, sessão) -> novo estado | null
-async function act(fn) {
-  if (!ctx || !game) return false;
-  const r = ref(), sid = game.sid, me = state.me;
+async function act(slot, fn) {
+  if (!ctx) return false;
+  const r = ref(slot.id), me = state.me;
   return runTransaction(db, async tx => {
     const s = await tx.get(r);
     if (!s.exists()) return false;
     const cur = s.data();
-    if (cur.sid !== sid) return false;
+    if (cur.sid !== slot.sid) return false;
     const next = fn(JSON.parse(cur.data), cur);
     if (!next) return false;
     tx.update(r, {
@@ -246,16 +258,24 @@ async function act(fn) {
   });
 }
 
+function show(id) { active = id; panelOpen = true; closePicker(); paintPanel(); }
+
 async function start(def) {
   closePicker();
   if (!ctx) return toast("Entre em uma chamada para usar as atividades.");
-  const me = state.me;
+  if (slots.has(def.id)) return show(def.id);
+  const me = state.me, r = ref(def.id);
   try {
-    await setDoc(ref(), {
-      sid: rid(), game: def.id, by: me.uid, byName: me.username,
-      names: { [me.uid]: me.username },
-      data: JSON.stringify(def.init(me)), rated: {}, rev: 1, updatedAt: serverTimestamp()
+    await runTransaction(db, async tx => {
+      const s = await tx.get(r);            // se alguém abriu no mesmo instante, não sobrescreve
+      if (s.exists() && Date.now() - ms(s.data().updatedAt) < STALE_MS) return;
+      tx.set(r, {
+        sid: rid(), game: def.id, by: me.uid, byName: me.username,
+        names: { [me.uid]: me.username },
+        data: JSON.stringify(def.init(me)), rated: {}, rev: 1, updatedAt: serverTimestamp()
+      });
     });
+    if (slots.has(def.id)) show(def.id);
   } catch (e) {
     console.error(e);
     toast("Não foi possível iniciar. Confira se publicou as regras novas do Firestore.");
@@ -263,8 +283,8 @@ async function start(def) {
 }
 
 async function endActivity() {
-  if (!ctx) return;
-  try { await deleteDoc(ref()); }
+  if (!ctx || !active) return;
+  try { await deleteDoc(ref(active)); }
   catch (e) { console.warn(e); toast("Não foi possível encerrar a atividade."); }
 }
 
@@ -282,7 +302,8 @@ function ensureUI() {
   const end = el("button", "act-hbtn danger", "Encerrar"); end.type = "button"; end.title = "Encerrar para todos";
   head.append(icon, titles, float, min, end);
   const body = el("div", "act-body");
-  panel.append(head, body);
+  const tabs = el("nav", "act-tabs");
+  panel.append(head, tabs, body);
 
   const pill = el("button", "act-pill hidden"); pill.type = "button";
   const pIcon = el("span", "act-pill-ico"), pText = el("span");
@@ -291,7 +312,7 @@ function ensureUI() {
   const pop = el("div", "act-pop hidden"); pop.setAttribute("role", "dialog"); pop.setAttribute("aria-label", "Atividades");
 
   document.body.append(panel, pill, pop);
-  ui = { panel, icon, title, sub, body, float, min, end, pill, pIcon, pText, pop };
+  ui = { panel, tabs, icon, title, sub, body, float, min, end, pill, pIcon, pText, pop };
 
   // Arraste pela barra de título; os botões continuam clicáveis normalmente.
   let drag = null;
@@ -328,10 +349,10 @@ function ensureUI() {
 
   float.onclick = () => toggleFloating();
   min.onclick = () => { if (pipWindow) closeFloating(); panelOpen = false; paintPanel(); };
-  pill.onclick = () => { panelOpen = true; paintPanel(); };
   end.onclick = () => {
-    if (game?.inst?.canQuit?.()) {
-      if (end.dataset.sure) { delete end.dataset.sure; end.textContent = "Encerrar"; return game.inst.quit(); }
+    const inst = slots.get(active)?.inst;
+    if (inst?.canQuit?.()) {
+      if (end.dataset.sure) { delete end.dataset.sure; end.textContent = "Encerrar"; return inst.quit(); }
       end.dataset.sure = "1"; end.textContent = "Perder a partida?";
       setTimeout(() => { delete end.dataset.sure; end.textContent = "Encerrar"; }, 3000);
       return;
@@ -384,7 +405,7 @@ async function toggleFloating() {
       if (clone.tagName === "LINK") clone.href = node.href;
       w.document.head.append(clone);
     }
-    w.document.title = `Papo — ${game?.def?.name || "Atividade"}`;
+    w.document.title = "Papo — Jogos";
     const theme = document.documentElement.getAttribute("data-theme") || "aurora";
     w.document.documentElement.setAttribute("data-theme", theme);
     w.document.body.setAttribute("data-theme", theme);
@@ -405,20 +426,39 @@ async function toggleFloating() {
 }
 
 function paintPanel() {
-  if (!ui || !game) return;
+  const slot = slots.get(active);
+  if (!ui || !slot) return;
   ui.panel.classList.toggle("hidden", !panelOpen);
   ui.pill.classList.toggle("hidden", panelOpen);
-  const data = sess && parse(sess);
-  const p = (data && game.inst?.pill?.(data)) || { text: "ao vivo", attn: false };
-  ui.pIcon.textContent = game.def?.icon || "🎮";
-  ui.pText.textContent = `${game.def?.name || "Atividade"} · ${p.text}`;
-  ui.pill.classList.toggle("attn", !!p.attn);
+  ui.icon.textContent = slot.def.icon;
+  ui.title.textContent = slot.def.name;
+  ui.sub.textContent = `Iniciado por ${slot.sess.byName}`;
+  ui.tabs.replaceChildren();
+  let alert = null;
+  slots.forEach(s => {
+    s.body.hidden = s !== slot;
+    const p = s.inst.pill?.(parse(s.sess)) || { text: "ao vivo" };
+    if (p.attn) alert ||= { s, p };
+    const b = el("button", "act-tab" + (s === slot ? " on" : "") + (p.attn ? " attn" : ""), `${s.def.icon} ${s.def.name}`);
+    b.type = "button"; b.title = p.text; b.onclick = () => show(s.id);
+    ui.tabs.append(b);
+  });
+  if (slots.size < GAMES.length) {
+    const add = el("button", "act-tab act-trigger act-add", "+ Jogo"); add.type = "button";
+    add.onclick = e => { e.stopPropagation(); openPicker(add); };
+    ui.tabs.append(add);
+  }
+  const top = alert || { s: slot, p: slot.inst.pill?.(parse(slot.sess)) || { text: "ao vivo" } };
+  ui.pIcon.textContent = top.s.def.icon;
+  ui.pText.textContent = `${top.s.def.name} · ${top.p.text}`;
+  ui.pill.classList.toggle("attn", !!alert);
+  ui.pill.onclick = () => show(top.s.id);
   paintLive();
 }
 
 // marca os botões "Atividades" quando há algo rolando
 function paintLive() {
-  const on = !!game;
+  const on = !!slots.size;
   document.querySelectorAll(".act-trigger").forEach(b => b.classList.toggle("live", on));
 }
 
@@ -429,10 +469,6 @@ let pipWindow = null;
 function openPicker(btn) {
   ensureUI();
   if (!ctx) return toast("Entre em uma chamada para usar as atividades.");
-  if (game) {                       // já tem jogo: abre/recolhe o painel
-    panelOpen = !panelOpen || btn === null;
-    return paintPanel();
-  }
   anchor = btn;
   const pop = ui.pop;
   pop.replaceChildren();
@@ -443,11 +479,11 @@ function openPicker(btn) {
     const b = el("button", "act-card act-" + def.id); b.type = "button";
     const ic = el("span", "act-card-ico", def.icon), tx = el("span", "act-card-tx");
     tx.append(el("b", "", def.name), el("small", "", def.blurb), el("em", "act-tag", "2 jogadores"));
-    b.append(ic, tx, el("span", "act-play", "Jogar"));
+    b.append(ic, tx, el("span", "act-play", slots.has(def.id) ? "Abrir" : "Jogar"));
     b.onclick = () => start(def);
     pop.append(b);
   }
-  pop.append(el("p", "act-more", "Mais jogos em breve."));
+  pop.append(el("p", "act-more", "Dá para deixar vários jogos abertos ao mesmo tempo."));
   pop.classList.remove("hidden");
   placePop();
 }
@@ -474,14 +510,15 @@ export function initActivities() {
   // desligar a chamada 1:1 no meio da partida: desiste primeiro, para o outro receber a vitória
   let sure = 0;
   document.addEventListener("click", async e => {
-    if (!e.target.closest?.("#c-end") || !game?.inst?.canQuit?.()) return;
+    const slot = quittable();
+    if (!e.target.closest?.("#c-end") || !slot) return;
     e.stopPropagation();
     if (Date.now() - sure > 4000) { sure = Date.now(); return toast("Sair agora conta como derrota. Clique de novo para confirmar."); }
     markLeft();
-    await Promise.race([game.inst.quit(), new Promise(r => setTimeout(r, 3000))]);
+    await Promise.race([slot.inst.quit(), new Promise(r => setTimeout(r, 3000))]);
     setTimeout(hangup, 1200);
   }, true);
-  addEventListener("beforeunload", e => { if (game?.inst?.canQuit?.()) { e.preventDefault(); e.returnValue = ""; } });
+  addEventListener("beforeunload", e => { if (quittable()) { e.preventDefault(); e.returnValue = ""; } });
   addEventListener("pagehide", markLeft, true);   // antes de a chamada ser desfeita
   for (const id of ["c-act", "vp-act"]) {
     const b = $(id);

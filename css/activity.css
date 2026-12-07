@@ -170,3 +170,11 @@
 .floating .ch-status{font-size:12px;min-height:16px}
 .floating .ch-actions{gap:4px}
 .floating .ch-actions button{padding:4px 8px;font-size:12px}
+
+/* ---------- abas dos jogos abertos ---------- */
+.act-tabs{display:flex;gap:4px;flex:none;padding:6px 8px 0;overflow-x:auto}
+.act-tab{position:relative;padding:5px 12px;border-radius:8px;font-size:13px;white-space:nowrap;background:transparent;color:var(--muted)}
+.act-tab.on{background:var(--panel2);color:var(--text);font-weight:700}
+.act-tab.attn::before{content:"";display:inline-block;width:8px;height:8px;margin-right:6px;border-radius:50%;background:var(--success)}
+.act-tab.act-trigger.live::after{display:none}
+.act-game[hidden],.floating .act-add{display:none}
