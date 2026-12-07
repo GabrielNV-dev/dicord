@@ -199,3 +199,19 @@
 .mg-hands button{font-size:42px;padding:10px 16px;background:var(--panel2)}
 .mg-hands button.on{box-shadow:0 0 0 3px var(--accent)}
 .mg-hands button:disabled{opacity:.55}
+
+/* ---------- animações das jogadas ---------- */
+.mg-cell:has(.mg-slide,.mg-drop){z-index:2}
+.mg-pop{animation:mg-pop .32s cubic-bezier(.3,1.6,.6,1)}
+.mg-drop{animation:mg-drop .5s cubic-bezier(.5,0,.8,.6)}
+.mg-slide{animation:mg-slide .38s ease-in-out}
+.mg-flip{animation:mg-flip .55s ease-in-out}
+.mg-disc.mg-gone{position:absolute;animation:mg-gone .6s ease-in forwards;pointer-events:none}
+.mg-reveal{font-size:34px;animation:mg-reveal .7s ease-out}
+@keyframes mg-pop{from{transform:scale(0)}}
+@keyframes mg-drop{from{transform:translateY(calc(var(--d) * -100cqw))}}
+@keyframes mg-slide{from{transform:translate(calc(var(--x) * (100cqw + 2px)),calc(var(--y) * (100cqw + 2px)))}50%{scale:1.15}}
+@keyframes mg-flip{0%{transform:scaleX(1);filter:invert(1)}49%{transform:scaleX(0);filter:invert(1)}50%{transform:scaleX(0);filter:none}}
+@keyframes mg-gone{40%{opacity:1}to{opacity:0;transform:scale(.2) rotate(90deg)}}
+@keyframes mg-reveal{0%{transform:scale(.2) rotate(-25deg);opacity:0}60%{transform:scale(1.3) rotate(8deg)}}
+@media(prefers-reduced-motion:reduce){.mg *{animation-duration:.01ms!important}}

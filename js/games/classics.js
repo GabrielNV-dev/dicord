@@ -141,7 +141,7 @@ export function table(g) {
     id: g.id, name: g.name, icon: g.icon, blurb: g.blurb,
     init: me => ({ p: [{ uid: me.uid, name: me.username }, null], turn: 0, s: g.start(), over: null, re: null }),
     mount(root, api) {
-      let data, sel = -1;
+      let data, sel = -1, seen = "";
       const wrap = h("div", "mg mg-" + g.id);
       root.append(wrap);
       const act = fn => api.act(fn).catch(e => { console.warn(e); api.toast("Não foi possível jogar agora."); });
@@ -157,7 +157,7 @@ export function table(g) {
         : d.re && d.re !== api.me.uid ? { p: [d.p[1], d.p[0]], turn: 0, s: g.start(), over: null, re: null }
           : { ...d, re: api.me.uid });
 
-      function render() {
+      function render(prev) {          // prev = estado anterior, só quando houve jogada
         const side = sideOf(data, api.me.uid), over = data.over !== null;
         const mine = side >= 0 && data.p[1] && !over && (g.hands || data.turn === side);
         const name = i => data.p[i]?.name || "vaga";
@@ -169,12 +169,13 @@ export function table(g) {
         if (g.hands) {
           const { pick, last, score } = data.s;
           if (data.p[1]) status = side >= 0 && pick[side] !== null ? "Esperando o outro escolher…" : "Faça sua escolha";
+          const reveal = prev && last && pick.every(x => x === null) && prev.pick.some(x => x !== null);
           const row = h("div", "mg-hands");
           HANDS.forEach((x, i) => {
             const b = button(x, () => play(i), side >= 0 && pick[side] === i ? "on" : "");
             b.disabled = !mine || pick[side] !== null; row.append(b);
           });
-          wrap.append(h("b", "", `${score[0]} × ${score[1]}`), h("div", "mg-last", last ? `Última: ${HANDS[last[0]]} × ${HANDS[last[1]]}` : ""), row);
+          wrap.append(h("b", "", `${score[0]} × ${score[1]}`), h("div", "mg-last" + (reveal ? " mg-reveal" : ""), last ? `Última: ${HANDS[last[0]]} × ${HANDS[last[1]]}` : ""), row);
         } else {
           const cells = g.board ? g.board(data.s) : data.s;
           const from = mine && g.from ? g.from(data.s, side) : [];
@@ -184,6 +185,9 @@ export function table(g) {
           grid.style.gridTemplateColumns = `repeat(${g.cols},1fr)`;
           const order = range(cells.length);
           if (g.flip && side === 1) order.reverse();
+          const old = prev ? (g.board ? g.board(prev) : prev) : cells;
+          const changed = range(cells.length).filter(i => old[i] !== cells[i]);
+          const left = changed.find(i => cells[i] === null && changed.some(j => old[j] === null && cells[j] !== null && cells[j] % 2 === old[i] % 2));
           for (const i of order) {
             const v = cells[i];
             const b = button("", () => {
@@ -194,6 +198,18 @@ export function table(g) {
             }, "mg-cell" + (g.checker && ((i >> 3) + i) % 2 ? " dk" : "") + (i === sel ? " sel" : "") + (hints.includes(i) ? " hint" : "") + (from.includes(i) ? " can" : ""));
             b.setAttribute("aria-label", `Casa ${i + 1}${v === null ? "" : ", " + g.sides[v % 2]}`);
             if (v !== null) b.append(h("span", g.id === "velha" ? "mg-xo p" + v : "mg-disc p" + (v % 2), g.id === "velha" ? g.sides[v] : v > 1 ? "♛" : ""));
+            const piece = b.firstChild;
+            if (piece && changed.includes(i)) {
+              if (g.id === "lig4") { piece.classList.add("mg-drop"); piece.style.setProperty("--d", Math.floor(i / 7) + 1); }
+              else if (g.checker && left !== undefined) {     // desliza da casa de origem
+                const turned = side === 1 ? -1 : 1;
+                piece.classList.add("mg-slide");
+                piece.style.setProperty("--x", ((left & 7) - (i & 7)) * turned);
+                piece.style.setProperty("--y", ((left >> 3) - (i >> 3)) * turned);
+              } else piece.classList.add(old[i] === null ? "mg-pop" : "mg-flip");
+            }
+            // peça capturada some aos poucos
+            if (g.checker && v === null && i !== left && old[i] !== null) b.append(h("span", "mg-disc mg-gone p" + (old[i] % 2)));
             grid.append(b);
           }
           wrap.append(grid);
@@ -207,7 +223,12 @@ export function table(g) {
         }
       }
       return {
-        update(d) { data = d; render(); },
+        update(d) {
+          const key = JSON.stringify(d);
+          if (key === seen) return;              // repetição não corta a animação
+          const prev = data && !(data.over !== null && d.over === null) ? data.s : null;
+          seen = key; data = d; render(prev);
+        },
         pill(d) {
           const side = sideOf(d, api.me.uid);
           if (!d.p[1]) return { text: side < 0 ? "vaga aberta" : "esperando adversário", attn: side < 0 };
