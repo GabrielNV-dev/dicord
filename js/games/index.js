@@ -31,6 +31,7 @@
    recebem a cada mudança. Guarde só o essencial (ex.: a lista de lances).
    ========================================================== */
 import chess from "./chess-ui.js";
+import battleship from "./battleship-ui.js";
 
-export const GAMES = [chess];
+export const GAMES = [chess, battleship];
 export const gameById = id => GAMES.find(g => g.id === id);

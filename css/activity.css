@@ -110,3 +110,23 @@
   .ch-board-box{width:min(100%,calc(100vh - 300px))}
 }
 @media(max-height:640px){.ch-moves{display:none}}
+
+
+/* ---------- batalha naval ---------- */
+.battleship .sea-wrap{display:grid;gap:10px}
+.sea-status{text-align:center;min-height:22px;font-size:14px;font-weight:600}
+.sea-boards{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+.sea-side{min-width:0}
+.sea-side h3{margin:0 0 6px;font-size:13px;text-align:center;color:var(--muted);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.sea-board{display:grid;grid-template-columns:repeat(10,minmax(0,1fr));aspect-ratio:1;border:1px solid var(--line);border-radius:8px;overflow:hidden;background:#143e62}
+.sea-cell{min-width:0;min-height:0;padding:0;border:1px solid rgba(255,255,255,.12);border-radius:0;background:#1d5a82;position:relative}
+.sea-cell.ship{background:#566878}
+.sea-cell.hit{background:var(--danger);box-shadow:inset 0 0 0 2px rgba(255,255,255,.28)}
+.sea-cell.miss{background:#31516b}
+.sea-cell.miss::after{content:"·";color:#b7d8e8;font-size:20px;line-height:1}
+.sea-cell.targetable{cursor:crosshair;background:#236e98}
+.sea-cell.targetable:hover{background:var(--accent);transform:scale(.92);z-index:1}
+.sea-actions{display:flex;align-items:center;justify-content:center;gap:10px;flex-wrap:wrap;min-height:34px}
+.sea-result{font-weight:800;color:var(--success)}
+.sea-last{color:var(--muted)}
+@media(max-width:560px){.sea-boards{grid-template-columns:1fr;gap:8px}.sea-board{max-width:340px;margin:auto}}
