@@ -152,7 +152,7 @@ export default {
       if (why) { status.textContent = why; api.toast(why); return; }
       const foe = otherUid(data, me()), p = side(data, me()), target = side(data, foe);
       if (!foe || !p?.ready || !target?.ready || p.shots.some(s => s.cell === n)) return;
-      pending = true; selected = n;
+      pending = true;
       run(d => {
         const uid = me(), opp = otherUid(d, uid), mine = d.players?.[uid], enemy = d.players?.[opp];
         if (!opp || d.winner || d.turn !== uid || !mine?.ready || !enemy?.ready || mine.shots.some(s => s.cell === n)) return null;
