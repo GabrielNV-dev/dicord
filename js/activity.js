@@ -255,6 +255,35 @@ function ensureUI() {
   document.body.append(panel, pill, pop);
   ui = { panel, icon, title, sub, body, min, end, pill, pIcon, pText, pop };
 
+  // Arraste pela barra de título; os botões continuam clicáveis normalmente.
+  let drag = null;
+  const clamp = (x, y) => ({
+    x: Math.max(8, Math.min(x, innerWidth - panel.offsetWidth - 8)),
+    y: Math.max(8, Math.min(y, innerHeight - panel.offsetHeight - 8))
+  });
+  head.addEventListener("pointerdown", e => {
+    if (e.button !== 0 || e.target.closest("button")) return;
+    const r = panel.getBoundingClientRect();
+    panel.style.left = r.left + "px";
+    panel.style.top = r.top + "px";
+    panel.style.right = "auto";
+    panel.style.animation = "none";
+    drag = { id: e.pointerId, x: e.clientX, y: e.clientY, left: r.left, top: r.top };
+    head.setPointerCapture?.(e.pointerId);
+    e.preventDefault();
+  });
+  head.addEventListener("pointermove", e => {
+    if (!drag || drag.id !== e.pointerId) return;
+    const pos = clamp(drag.left + e.clientX - drag.x, drag.top + e.clientY - drag.y);
+    panel.style.left = pos.x + "px";
+    panel.style.top = pos.y + "px";
+  });
+  const stopDrag = e => {
+    if (drag?.id === e.pointerId) drag = null;
+  };
+  head.addEventListener("pointerup", stopDrag);
+  head.addEventListener("pointercancel", stopDrag);
+
   min.onclick = () => { panelOpen = false; paintPanel(); };
   pill.onclick = () => { panelOpen = true; paintPanel(); };
   end.onclick = () => {
