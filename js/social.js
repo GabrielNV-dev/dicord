@@ -1,20 +1,24 @@
 // Perfil (foto, recado, preferências) e presença (online / visto por último).
 import { db } from "./firebase.js";
-import { doc, onSnapshot, updateDoc, serverTimestamp }
+import { doc, onSnapshot, updateDoc, setDoc, deleteDoc, serverTimestamp }
   from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
 import { $, avatar, toast, hhmm, dayLabel, openModal, closeModal } from "./utils.js";
 import { state } from "./state.js";
 import { prefs } from "./notify.js";
-import { squarePhoto } from "./media.js";
+import { squarePhoto, bannerImage } from "./media.js";
+import { BANNER_COLORS, bannerOf, accentOf, renderCard, bannerImgOf, rememberBanner, normalizeLink, medal, openBadges } from "./profile-card.js";
+import { evaluate, badgeById } from "./badges.js";
+import { ctxOf } from "./stats.js";
 import { soundPrefs, sfx, startLoop, stopLoop, isLooping } from "./sound.js";
 
 const BEAT = 45000, ONLINE_MS = 110000;
 const STATUS = { online: "Disponível", idle: "Ausente", dnd: "Não perturbe", invisible: "Invisível" };
-export const BANNERS = ["#5865f2", "#3ba55d", "#eb459e", "#f0b232", "#ed4245", "#1abc9c", "#9b59b6", "#80848e"];
-export const bannerOf = c => BANNERS.includes(c) ? c : BANNERS[0];
+const ACCENTS = ["#8b6cff", "#5865f2", "#3ee6a8", "#f2b66d", "#ff5d73", "#e59bd6", "#5fd0b8", "#9bb8ff"];
 export const dotKind = s => s === "invisible" ? "off" : (s || "online");
-let draftBanner = BANNERS[0];
-let timer = null, unsubMe = null, draftPhoto = "";
+let timer = null, unsubMe = null;
+// rascunho do editor: img = imagem/GIF do banner ("" = sem imagem); imgChanged = precisa gravar
+let draft = { photo: "", banner: "#5865f2", accent: "#8b6cff", img: "", imgChanged: false, showcase: [] };
+let refreshSwatches = [];
 
 const mine = () => doc(db, "users", state.me.uid);
 const beat = (online = true) => {
@@ -46,13 +50,9 @@ function paintMe() {
 
 // cartão que abre ao clicar no avatar (como no Discord)
 function paintPop() {
+  if (!popOpen()) return;
   const me = state.me, s = me.status || "online";
-  $("mp-banner").style.background = bannerOf(me.banner);
-  avatar($("mp-av"), me.username, me.photo);
-  $("mp-dot").dataset.kind = dotKind(s);
-  $("mp-name").textContent = me.username;
-  $("mp-text").textContent = me.statusText || "";
-  $("mp-about").textContent = me.about || "";
+  renderCard($("mp-card"), { uid: me.uid, name: me.username, user: me, kind: dotKind(s), sub: me.statusText || "", since: me.since });
   $("mp-sdot").dataset.kind = dotKind(s);
   $("mp-slabel").textContent = STATUS[s];
 }
@@ -69,16 +69,64 @@ async function pickStatus(status) {
   } catch (e) { console.warn(e); toast("Não foi possível trocar o status."); }
 }
 
+const val = id => $(id).value.trim();
+function draftUser() {
+  return { photo: draft.photo, banner: draft.banner, accent: draft.accent, about: val("pf-about"), statusText: val("pf-text"),
+    pronouns: val("pf-pron"), location: val("pf-loc"), link: normalizeLink(val("pf-link")), interests: val("pf-int"),
+    showcase: draft.showcase, hasBannerImg: !!draft.img };
+}
 function paintPreview() {
-  const me = state.me, status = $("pf-status").value;
-  $("pv-banner").style.background = draftBanner;
-  avatar($("pf-av"), me.username, draftPhoto);
-  $("pv-dot").dataset.kind = dotKind(status);
-  $("pv-name").textContent = me.username;
-  $("pv-text").textContent = $("pf-text").value.trim() || STATUS[status];
-  $("pv-about").textContent = $("pf-about").value.trim() || "Sem descrição ainda.";
+  const me = state.me, status = $("pf-status").value, u = draftUser();
+  renderCard($("pf-preview"), { uid: me.uid, name: me.username, user: u, kind: dotKind(status), sub: u.statusText || STATUS[status],
+    since: me.since, stats: { s: me.stats || {}, rating: me.rating }, bannerImg: draft.img });
   $("pf-count").textContent = $("pf-about").value.length + "/190";
-  document.querySelectorAll("#pf-banners button").forEach(b => b.setAttribute("aria-checked", String(b.dataset.c === draftBanner)));
+  $("pf-bn-clear").classList.toggle("hidden", !draft.img);
+  refreshSwatches.forEach(f => f());
+  paintShowcasePicker();
+}
+
+// bolinhas de cor + seletor livre
+function swatches(box, colors, get, set, label) {
+  box.replaceChildren();
+  const btns = colors.map(c => {
+    const b = document.createElement("button");
+    b.type = "button"; b.dataset.c = c; b.style.background = c;
+    b.setAttribute("role", "radio"); b.setAttribute("aria-label", label + " " + c);
+    b.onclick = () => { set(c); paintPreview(); };
+    box.append(b);
+    return b;
+  });
+  const free = document.createElement("input");
+  free.type = "color"; free.className = "swatch-free"; free.title = "Escolher outra cor"; free.setAttribute("aria-label", "Outra cor");
+  free.oninput = () => { set(free.value); paintPreview(); };
+  box.append(free);
+  refreshSwatches.push(() => {
+    btns.forEach(b => b.setAttribute("aria-checked", String(b.dataset.c.toLowerCase() === get().toLowerCase())));
+    free.value = get();
+    free.classList.toggle("on", !colors.some(c => c.toLowerCase() === get().toLowerCase()));
+  });
+}
+
+// escolha das (até 3) insígnias em destaque
+function paintShowcasePicker() {
+  const me = state.me, box = $("pf-showcase");
+  const list = evaluate(ctxOf(me, me.since, { s: me.stats, rating: me.rating })).filter(x => x.done);
+  box.replaceChildren();
+  if (!list.length) { const p = document.createElement("small"); p.className = "hint"; p.textContent = "Converse, jogue e participe para desbloquear insígnias."; box.append(p); return; }
+  for (const x of list) {
+    const on = draft.showcase.includes(x.b.id);
+    const b = document.createElement("button");
+    b.type = "button"; b.className = "sc-chip" + (on ? " on" : "");
+    b.setAttribute("aria-pressed", String(on));
+    b.append(medal(x.b, { size: "sm" }), document.createTextNode(" " + x.b.name));
+    b.onclick = () => {
+      if (on) draft.showcase = draft.showcase.filter(i => i !== x.b.id);
+      else if (draft.showcase.length >= 3) return toast("Você pode destacar até 3 insígnias.", 2500);
+      else draft.showcase = [...draft.showcase, x.b.id];
+      paintPreview();
+    };
+    box.append(b);
+  }
 }
 
 export function startSocial() {
@@ -86,8 +134,16 @@ export function startSocial() {
   unsubMe = onSnapshot(mine(), s => {
     const d = s.data();
     if (!d || !state.me) return;
-    Object.assign(state.me, { photo: d.photo || "", about: d.about || "", banner: bannerOf(d.banner), statusText: d.statusText || "", since: d.createdAt?.toDate?.() || null, receipts: d.receipts !== false, status: STATUS[d.status] ? d.status : "online" });
+    Object.assign(state.me, {
+      photo: d.photo || "", about: d.about || "", banner: bannerOf(d.banner), accent: accentOf(d.accent), statusText: d.statusText || "",
+      pronouns: d.pronouns || "", location: d.location || "", link: d.link || "", interests: d.interests || "",
+      showcase: Array.isArray(d.showcase) ? d.showcase.filter(id => badgeById(id)).slice(0, 3) : [],
+      hasBannerImg: !!d.hasBannerImg, bannerAt: d.bannerAt || 0,
+      profileLoaded: true,
+      since: d.createdAt?.toDate?.() || null, receipts: d.receipts !== false, status: STATUS[d.status] ? d.status : "online"
+    });
     paintMe();
+    document.dispatchEvent(new Event("profilechange"));
     if (first) { first = false; beat(); setInCall(false); }
   });
   timer = setInterval(() => { if (!document.hidden) beat(); }, BEAT);
@@ -105,18 +161,12 @@ export function initSocial() {
   document.addEventListener("visibilitychange", () => beat(!document.hidden));
   addEventListener("pagehide", () => beat(false));
 
-  // cores da faixa
-  BANNERS.forEach(c => {
-    const b = document.createElement("button");
-    b.type = "button"; b.dataset.c = c; b.style.background = c;
-    b.setAttribute("role", "radio"); b.setAttribute("aria-label", "Cor " + c);
-    b.onclick = () => { draftBanner = c; paintPreview(); };
-    $("pf-banners").append(b);
-  });
-  ["pf-status", "pf-text", "pf-about"].forEach(id => $(id).addEventListener("input", paintPreview));
+  swatches($("pf-banners"), BANNER_COLORS, () => draft.banner, c => { draft.banner = c; }, "Cor do banner");
+  swatches($("pf-accents"), ACCENTS, () => draft.accent, c => { draft.accent = c; }, "Cor de destaque");
+  ["pf-status", "pf-text", "pf-about", "pf-pron", "pf-loc", "pf-link", "pf-int"].forEach(id => $(id).addEventListener("input", paintPreview));
 
   // clicar no avatar abre o cartão
-  $("open-profile").onclick = e => { e.stopPropagation(); if (popOpen()) closePop(); else { paintPop(); $("me-pop").classList.remove("hidden"); } };
+  $("open-profile").onclick = e => { e.stopPropagation(); if (popOpen()) closePop(); else { $("me-pop").classList.remove("hidden"); paintPop(); } };
   $("mp-status").onclick = e => { e.stopPropagation(); const h = $("mp-sub").classList.toggle("hidden"); $("mp-status").classList.toggle("open", !h); };
   $("mp-sub").querySelectorAll("[data-s]").forEach(b => b.onclick = e => { e.stopPropagation(); pickStatus(b.dataset.s); });
   $("mp-copy").onclick = async () => {
@@ -124,28 +174,44 @@ export function initSocial() {
     try { await navigator.clipboard.writeText(state.me.uid); toast("ID copiado.", 2000); }
     catch (e) { toast("Não foi possível copiar o ID."); }
   };
-  $("mp-edit").onclick = () => {
+  $("mp-badges").onclick = () => { closePop(); openBadges({ uid: state.me.uid, name: state.me.username, user: state.me, since: state.me.since }); };
+  $("mp-edit").onclick = async () => {
     closePop();
     const me = state.me;
-    draftPhoto = me.photo || "";
-    draftBanner = bannerOf(me.banner);
+    draft = { photo: me.photo || "", banner: bannerOf(me.banner), accent: accentOf(me.accent), img: "", imgChanged: false, showcase: [...(me.showcase || [])] };
     $("pf-about").value = me.about || "";
     $("pf-text").value = me.statusText || "";
+    $("pf-pron").value = me.pronouns || "";
+    $("pf-loc").value = me.location || "";
+    $("pf-link").value = me.link || "";
+    $("pf-int").value = me.interests || "";
     $("pf-status").value = me.status || "online";
     $("pf-notify").checked = prefs.notify && window.Notification?.permission === "granted";
     $("pf-receipts").checked = me.receipts !== false;
     paintPreview();
     openModal("profile");
+    if (me.hasBannerImg) { const img = await bannerImgOf(me.uid, me); if (!draft.imgChanged) { draft.img = img; paintPreview(); } }
   };
   document.addEventListener("click", e => { if (popOpen() && !e.target.closest("#me-pop")) closePop(); });
   $("pf-pick").onclick = () => $("pf-file").click();
-  $("pf-remove").onclick = () => { draftPhoto = ""; paintPreview(); };
+  $("pf-remove").onclick = () => { draft.photo = ""; paintPreview(); };
   $("pf-file").onchange = async e => {
     const f = e.target.files[0];
     e.target.value = "";
     if (!f) return;
-    try { draftPhoto = await squarePhoto(f); paintPreview(); }
+    try { draft.photo = await squarePhoto(f); paintPreview(); }
     catch (err) { toast("Não foi possível ler essa imagem."); }
+  };
+  $("pf-bn-pick").onclick = () => $("pf-bn-file").click();
+  $("pf-bn-clear").onclick = () => { draft.img = ""; draft.imgChanged = true; paintPreview(); };
+  $("pf-bn-file").onchange = async e => {
+    const f = e.target.files[0];
+    e.target.value = "";
+    if (!f) return;
+    try { draft.img = await bannerImage(f); draft.imgChanged = true; paintPreview(); }
+    catch (err) {
+      toast(err.message === "gif-grande" ? "Esse GIF é grande demais (máx. ~500 KB). Reduza em ezgif.com e tente de novo." : "Não foi possível ler essa imagem.", 5000);
+    }
   };
   $("pf-notify").onchange = async e => {
     if (!e.target.checked) return;
@@ -154,15 +220,32 @@ export function initSocial() {
   };
   $("pf-save").onclick = async () => {
     prefs.notify = $("pf-notify").checked;
+    const save = $("pf-save");
+    save.disabled = true;
     try {
-      const status = $("pf-status").value;
-      await updateDoc(mine(), { photo: draftPhoto, about: $("pf-about").value.trim().slice(0, 190), statusText: $("pf-text").value.trim().slice(0, 60), banner: draftBanner, receipts: $("pf-receipts").checked, status });
+      const status = $("pf-status").value, me = state.me;
+      const data = {
+        photo: draft.photo, banner: draft.banner, accent: draft.accent,
+        about: val("pf-about").slice(0, 190), statusText: val("pf-text").slice(0, 60),
+        pronouns: val("pf-pron").slice(0, 20), location: val("pf-loc").slice(0, 30),
+        link: normalizeLink(val("pf-link")), interests: val("pf-int").slice(0, 120),
+        showcase: draft.showcase.slice(0, 3), receipts: $("pf-receipts").checked, status
+      };
+      if (val("pf-link") && !data.link) { toast("Esse link não parece válido."); return; }
+      if (draft.imgChanged) {
+        const at = Date.now(), banner = doc(db, "users", me.uid, "media", "banner");
+        if (draft.img) await setDoc(banner, { img: draft.img, at }); else await deleteDoc(banner).catch(() => {});
+        Object.assign(data, { hasBannerImg: !!draft.img, bannerAt: at });
+        rememberBanner(me.uid, at, draft.img);
+      }
+      await updateDoc(mine(), data);
       state.me.status = status;
       beat();
       sfx("success");
       closeModal("profile");
       toast("Perfil salvo ✨", 2500);
-    } catch (e) { console.warn(e); toast("Não foi possível salvar o perfil."); }
+    } catch (e) { console.warn(e); toast("Não foi possível salvar o perfil. Publique as regras novas do Firestore (firestore.rules)."); }
+    finally { save.disabled = false; }
   };
 
   // sons (dentro das configurações)
@@ -189,6 +272,8 @@ export function initSocial() {
     if (e.target === m || e.target.closest("[data-close]")) closeModal(m.id);
   }));
   document.addEventListener("keydown", e => {
-    if (e.key === "Escape") { closePop(); } if (e.key === "Escape") document.querySelectorAll(".modal:not(#settings)").forEach(m => closeModal(m.id));
+    if (e.key !== "Escape") return;
+    closePop();
+    document.querySelectorAll(".modal:not(#settings)").forEach(m => closeModal(m.id));
   });
 }

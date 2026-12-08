@@ -19,6 +19,7 @@
 <link rel="stylesheet" href="css/fx.css">
 <link rel="stylesheet" href="css/app.css">
 <link rel="stylesheet" href="css/profile.css">
+<link rel="stylesheet" href="css/badges.css">
 <!-- aplica o tema salvo antes da página aparecer (evita piscar) -->
 <script src="js/theme-init.js"></script>
 </head>
@@ -310,32 +311,47 @@
     <div class="modal-head"><h2>Editar perfil</h2><button class="icon" type="button" data-close aria-label="Fechar"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 6 6 18M6 6l12 12"/></svg></button></div>
     <div class="pf-grid">
       <div class="pf-form">
-        <label>Foto de perfil</label>
-        <div class="pf-photo-row"><button type="button" id="pf-pick">Trocar foto</button><button type="button" class="link" id="pf-remove">Remover</button></div>
-        <input type="file" id="pf-file" accept="image/*" hidden>
-        <label>Cor da faixa</label>
-        <div class="swatches" id="pf-banners" role="radiogroup" aria-label="Cor da faixa"></div>
-        <label for="pf-status">Status</label>
-        <select id="pf-status"><option value="online">Disponível</option><option value="idle">Ausente</option><option value="dnd">Não perturbe</option><option value="invisible">Invisível</option></select>
-        <label for="pf-text">Status personalizado</label>
-        <input id="pf-text" maxlength="60" placeholder="O que você está fazendo agora?">
-        <label for="pf-about">Sobre mim</label>
-        <textarea id="pf-about" maxlength="190" rows="3" placeholder="Conte um pouco sobre você"></textarea>
-        <small class="count" id="pf-count">0/190</small>
-        <label class="check"><input type="checkbox" id="pf-notify"> Notificações do navegador</label>
-        <label class="check"><input type="checkbox" id="pf-receipts"> Confirmação de leitura</label>
+        <fieldset><legend>Aparência</legend>
+          <label>Foto de perfil</label>
+          <div class="pf-photo-row"><button type="button" id="pf-pick">Trocar foto</button><button type="button" class="link" id="pf-remove">Remover</button></div>
+          <input type="file" id="pf-file" accept="image/*" hidden>
+          <label>Banner</label>
+          <div class="swatches" id="pf-banners" role="radiogroup" aria-label="Cor do banner"></div>
+          <div class="pf-photo-row"><button type="button" id="pf-bn-pick">🎞️ Enviar GIF ou imagem</button><button type="button" class="link hidden" id="pf-bn-clear">Tirar imagem</button></div>
+          <input type="file" id="pf-bn-file" accept="image/gif,image/png,image/jpeg,image/webp" hidden>
+          <small class="hint">A imagem ou GIF fica no lugar da cor. GIF: até ~500 KB.</small>
+          <label>Cor de destaque</label>
+          <div class="swatches" id="pf-accents" role="radiogroup" aria-label="Cor de destaque"></div>
+        </fieldset>
+        <fieldset><legend>Sobre você</legend>
+          <label for="pf-status">Status</label>
+          <select id="pf-status"><option value="online">Disponível</option><option value="idle">Ausente</option><option value="dnd">Não perturbe</option><option value="invisible">Invisível</option></select>
+          <label for="pf-text">Status personalizado</label>
+          <input id="pf-text" maxlength="60" placeholder="O que você está fazendo agora?">
+          <label for="pf-about">Sobre mim</label>
+          <textarea id="pf-about" maxlength="190" rows="3" placeholder="Conte um pouco sobre você"></textarea>
+          <small class="count" id="pf-count">0/190</small>
+          <div class="pf-two">
+            <div><label for="pf-pron">Pronomes</label><input id="pf-pron" maxlength="20" placeholder="ele/dele, ela/dela…"></div>
+            <div><label for="pf-loc">Local</label><input id="pf-loc" maxlength="30" placeholder="Cidade, país"></div>
+          </div>
+          <label for="pf-link">Link (site, rede social…)</label>
+          <input id="pf-link" maxlength="100" placeholder="exemplo.com/voce" inputmode="url" autocomplete="off">
+          <label for="pf-int">Interesses <small>(separe por vírgula, até 5)</small></label>
+          <input id="pf-int" maxlength="120" placeholder="xadrez, música, séries">
+        </fieldset>
+        <fieldset><legend>Insígnias em destaque</legend>
+          <small class="hint">Escolha até 3 para aparecer no seu cartão. Sem escolha, mostramos as melhores.</small>
+          <div class="sc-list" id="pf-showcase"></div>
+        </fieldset>
+        <fieldset><legend>Preferências</legend>
+          <label class="check"><input type="checkbox" id="pf-notify"> Notificações do navegador</label>
+          <label class="check"><input type="checkbox" id="pf-receipts"> Confirmação de leitura</label>
+        </fieldset>
       </div>
       <div class="pf-preview-col">
         <label>Prévia</label>
-        <div class="pcard" id="pf-preview">
-          <div class="pcard-banner" id="pv-banner"></div>
-          <div class="pcard-body">
-            <span class="av-wrap pcard-av"><span class="avatar big" id="pf-av"></span><i class="dot" id="pv-dot"></i></span>
-            <b class="pcard-name" id="pv-name"></b>
-            <span class="pcard-sub" id="pv-text"></span>
-            <div class="pcard-sec"><h4>Sobre mim</h4><p id="pv-about"></p></div>
-          </div>
-        </div>
+        <div class="pcard" id="pf-preview"></div>
       </div>
     </div>
     <button type="button" class="primary wide" id="pf-save">Salvar alterações</button>
@@ -350,16 +366,10 @@
   <input type="file" id="sb-file" accept="audio/*" hidden>
 </div>
 <div id="me-pop" class="hidden" role="dialog" aria-label="Meu cartão">
-  <div class="pcard">
-    <div class="pcard-banner" id="mp-banner"></div>
-    <div class="pcard-body">
-      <span class="av-wrap pcard-av"><span class="avatar big" id="mp-av"></span><i class="dot" id="mp-dot"></i></span>
-      <b class="pcard-name" id="mp-name"></b>
-      <span class="pcard-sub" id="mp-text"></span>
-      <p class="pcard-about" id="mp-about"></p>
-    </div>
+  <div class="pcard" id="mp-card"></div>
     <div class="pmenu">
       <button type="button" id="mp-edit"><span>Editar perfil</span></button>
+      <button type="button" id="mp-badges"><span>🏅 Minhas insígnias</span></button>
       <button type="button" id="mp-status" class="has-sub" aria-haspopup="true"><i class="dot inline" id="mp-sdot"></i><span id="mp-slabel">Disponível</span><em>›</em></button>
       <div id="mp-sub" class="psub hidden" role="menu">
         <button type="button" role="menuitem" data-s="online"><i class="dot inline" data-kind="online"></i><span><b>Disponível</b></span></button>
@@ -376,13 +386,23 @@
 <div id="contact" class="modal hidden" role="dialog" aria-modal="true" aria-label="Contato">
   <div class="modal-card">
     <div class="modal-head"><h2>Contato</h2><button class="icon" type="button" data-close aria-label="Fechar"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 6 6 18M6 6l12 12"/></svg></button></div>
-    <div class="pcard flat"><div class="pcard-banner" id="ct-banner"></div><div class="pcard-body">
-      <span class="av-wrap pcard-av"><span class="avatar big" id="ct-av"></span><i class="dot" id="ct-dot"></i></span>
-      <b class="pcard-name" id="ct-name"></b><span class="pcard-sub" id="ct-status"></span>
-      <div class="pcard-sec"><h4>Sobre mim</h4><p id="ct-about"></p></div>
-      <div class="pcard-sec"><h4>Membro desde</h4><p id="ct-since"></p></div></div></div>
+    <div class="pcard flat" id="ct-card"></div>
     <button type="button" class="wide" id="ct-mute"></button>
     <button type="button" class="wide danger" id="ct-remove">Desfazer amizade</button>
+  </div>
+</div>
+<div id="pview" class="modal hidden" role="dialog" aria-modal="true" aria-label="Perfil">
+  <div class="modal-card">
+    <div class="modal-head"><h2>Perfil</h2><button class="icon" type="button" data-close aria-label="Fechar"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 6 6 18M6 6l12 12"/></svg></button></div>
+    <div class="pcard flat" id="pv-card"></div>
+  </div>
+</div>
+<div id="badges" class="modal hidden" role="dialog" aria-modal="true" aria-labelledby="bd-title">
+  <div class="modal-card bd-card-wrap">
+    <div class="modal-head"><h2 id="bd-title">Insígnias</h2><button class="icon" type="button" data-close aria-label="Fechar"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 6 6 18M6 6l12 12"/></svg></button></div>
+    <div class="bd-top"><span id="bd-count"></span><div class="bd-meter"><i id="bd-bar"></i></div></div>
+    <div class="bd-tabs" id="bd-tabs" role="tablist"></div>
+    <div class="bd-grid" id="bd-grid"></div>
   </div>
 </div>
 <div id="forward" class="modal hidden" role="dialog" aria-modal="true" aria-label="Encaminhar para">

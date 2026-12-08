@@ -1,0 +1,32 @@
+/* Insígnias: medalhinha (usada no cartão e na janela) + janela com todas */
+.medal{--tier:#cd7f32;position:relative;display:inline-grid;place-items:center;width:30px;height:30px;min-width:30px;padding:0;margin:0;border-radius:50%;flex:none;box-sizing:border-box;
+  background:radial-gradient(circle at 32% 28%,color-mix(in srgb,var(--tier) 55%,#fff) 0,var(--tier) 55%,color-mix(in srgb,var(--tier) 60%,#000) 100%);
+  box-shadow:0 0 0 2px color-mix(in srgb,var(--tier) 60%,var(--panel)),0 2px 8px color-mix(in srgb,var(--tier) 40%,transparent);cursor:help}
+.medal-ico{font-size:16px;line-height:1;filter:drop-shadow(0 1px 1px rgba(0,0,0,.35))}
+.medal.sm{width:22px;height:22px;min-width:22px}.medal.sm .medal-ico{font-size:12px}
+.medal.lg{width:52px;height:52px;min-width:52px}.medal.lg .medal-ico{font-size:26px}
+.medal.diamante{animation:medal-shine 3.2s ease-in-out infinite}
+@keyframes medal-shine{50%{box-shadow:0 0 0 2px color-mix(in srgb,var(--tier) 60%,var(--panel)),0 0 16px var(--tier)}}
+.medal.locked{background:var(--panel2);box-shadow:0 0 0 2px var(--line);cursor:default}
+.medal.locked .medal-ico{filter:grayscale(1) opacity(.35)}
+
+.bd-card-wrap{max-width:640px;max-height:88vh;display:flex;flex-direction:column}
+.bd-top{display:flex;align-items:center;gap:12px;margin-bottom:12px;color:var(--muted);font-size:14px;white-space:nowrap}
+.bd-meter{flex:1;height:8px;border-radius:99px;background:var(--bg);overflow:hidden}
+.bd-meter i{display:block;height:100%;width:0;border-radius:inherit;background:linear-gradient(90deg,var(--accent),var(--success));transition:width .5s ease}
+.bd-tabs{display:flex;gap:6px;overflow-x:auto;padding-bottom:10px;flex:none;scrollbar-width:thin}
+.bd-tab{flex:none;padding:6px 12px;font-size:13px;border-radius:999px;background:var(--bg);color:var(--muted)}
+.bd-tab.on{background:var(--accent);color:var(--accent-ink);font-weight:700}
+.bd-grid{overflow:auto;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;padding:2px 2px 6px}
+@media (max-width:560px){.bd-grid{grid-template-columns:1fr}}
+.bd-card{display:flex;gap:12px;align-items:center;padding:12px;border-radius:12px;background:var(--bg);border:1px solid var(--line)}
+.bd-card.done{border-color:color-mix(in srgb,var(--accent) 45%,var(--line))}
+.bd-card.todo{opacity:.85}
+.bd-tx{min-width:0;flex:1}
+.bd-tx b{display:flex;align-items:center;gap:8px;flex-wrap:wrap;font-size:14px}
+.bd-tx small{display:block;color:var(--muted);font-size:12px;margin-top:2px;line-height:1.35}
+.bd-tier{font-style:normal;font-size:10px;font-weight:800;text-transform:uppercase;letter-spacing:.05em;padding:1px 7px;border-radius:99px;color:#14111f;background:#cd7f32}
+.bd-tier.prata{background:#b8c4d6}.bd-tier.ouro{background:#f5c542}.bd-tier.diamante{background:#6fd8ff}
+.bd-prog{height:6px;border-radius:99px;background:var(--panel2);margin:8px 0 3px;overflow:hidden}
+.bd-prog i{display:block;height:100%;border-radius:inherit;background:var(--accent)}
+.bd-tx .bd-ok{color:var(--success);font-weight:700}

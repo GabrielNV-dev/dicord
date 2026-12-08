@@ -260,6 +260,7 @@ export default {
     return {
       update(d) {
         data = d; render();
+        if (d.winner && d.players?.[me()] && Object.keys(d.players).length === 2) api.recordResult(d.winner === me() ? "w" : "l");
         if (!d.players?.[me()] && Object.keys(d.players || {}).length < 2 && !joining) {
           joining = true;
           run(cur => {

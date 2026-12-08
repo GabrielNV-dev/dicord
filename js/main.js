@@ -13,6 +13,7 @@ import { initVoice } from "./voice.js";
 import { initSoundboard, stopSoundboard } from "./soundboard.js";
 import { initGroups, startGroups, stopGroups } from "./groups.js";
 import { initServers, startServers, stopServers } from "./servers.js";
+import { initStats, startStats, stopStats, flush as flushStats } from "./stats.js";
 import { initActivities, startActivities, stopActivities } from "./activity.js";
 
 initTheme();
@@ -21,6 +22,7 @@ initSound();
 initNav();
 initNotify();
 initSocial();
+initStats();
 initFriends({ onOpen: openChat, onGone: () => closeChat(), onHome: () => closeChat() });
 initChat();
 initCalls();
@@ -33,7 +35,7 @@ initAudioExtras();
 closeChat();
 
 initAuth({
-  onLogin() { setTab("online"); startSocial(); startFriends(); startCalls(); startGroups(); startServers(); startActivities(); },
-  onLogout() { stopActivities(); stopSoundboard(); stopServers(); stopGroups(); stopCalls(); stopLoop("ring"); stopLoop("wait"); closeChat(true); stopFriends(); stopSocial(); },
-  beforeLogout: async () => { await hangup(); await goOffline(); }
+  onLogin() { setTab("online"); startSocial(); startFriends(); startCalls(); startGroups(); startServers(); startActivities(); startStats(); },
+  onLogout() { stopStats(); stopActivities(); stopSoundboard(); stopServers(); stopGroups(); stopCalls(); stopLoop("ring"); stopLoop("wait"); closeChat(true); stopFriends(); stopSocial(); },
+  beforeLogout: async () => { await hangup(); await flushStats(); await goOffline(); }
 });

@@ -18,7 +18,9 @@ import { $, toast, avatar, safeImage, hhmm, dayLabel, confirmTap } from "./utils
 import { state } from "./state.js";
 import { squarePhoto } from "./media.js";
 import { showView } from "./nav.js";
-import { presenceKind } from "./social.js";
+import { presenceKind, presenceText } from "./social.js";
+import { openProfile } from "./profile-card.js";
+import { bump } from "./stats.js";
 import { sfx } from "./sound.js";
 import { joinVoiceChannel, leaveGroupCall, voiceRoom } from "./groupcall.js";
 
@@ -584,6 +586,7 @@ async function sendMessage(e) {
   try {
     await addDoc(collection(db, "servers", s.id, "channels", activeCh, "messages"),
       { uid: state.me.uid, name: state.me.username, text, createdAt: serverTimestamp() });
+    bump("msgs");
     sfx("send");
   } catch (err) { console.error(err); input.value = text; autoGrow(); toast("Não foi possível enviar a mensagem."); }
 }
@@ -629,10 +632,14 @@ function renderMembers() {
       const wrap = el("div", "av-wrap"), av = el("div", "avatar"), dot = el("i", "dot");
       avatar(av, r.name, r.u?.photo); dot.dataset.kind = r.kind; wrap.append(av, dot);
       row.append(wrap, el("span", "mem-name", r.name));
+      row.tabIndex = 0; row.setAttribute("role", "button"); row.title = "Ver perfil";
+      const see = () => openProfile({ uid: r.uid, name: r.name, user: r.uid === state.me.uid ? { ...state.me, createdAt: undefined } : r.u, kind: r.kind, sub: [r.u?.statusText, r.u ? presenceText(r.u) : ""].filter(Boolean).join(" · ") });
+      row.onclick = see;
+      row.onkeydown = e => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); see(); } };
       if (r.uid === s.owner) { const c = el("span", "mem-crown"); c.title = "Dono do servidor"; c.innerHTML = svg("crown"); row.append(c); }
       else if (isOwner(s)) {
         const k = el("button", "mem-kick", "Expulsar"); k.type = "button";
-        k.onclick = () => confirmTap(k, () => kick(s, r.uid));
+        k.onclick = e => { e.stopPropagation(); confirmTap(k, () => kick(s, r.uid)); };
         row.append(k);
       }
       box.append(row);

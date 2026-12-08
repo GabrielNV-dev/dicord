@@ -68,3 +68,25 @@ export async function record() {
     cancel: () => { rec.onstop = null; if (rec.state !== "inactive") rec.stop(); release(); }
   };
 }
+
+/* ---------- banner do perfil ---------- */
+export const MAX_GIF = 700000;   // caracteres do data URL (igual ao das regras): ~500 KB de arquivo
+
+// GIF mantém a animação (não passa pelo canvas); outras imagens viram faixa 3:1 comprimida.
+export async function bannerImage(file) {
+  if (file.type === "image/gif") {
+    const url = await new Promise((ok, fail) => {
+      const r = new FileReader();
+      r.onload = () => ok(r.result);
+      r.onerror = () => fail(r.error);
+      r.readAsDataURL(file);
+    });
+    if (url.length > MAX_GIF) throw new Error("gif-grande");
+    return url;
+  }
+  const img = await loadImage(file);
+  const w = 720, h = 240, ratio = w / h;
+  let sw = img.width, sh = img.width / ratio;
+  if (sh > img.height) { sh = img.height; sw = sh * ratio; }
+  return draw(img, w, h, .8, (img.width - sw) / 2, (img.height - sh) / 2, sw, sh);
+}

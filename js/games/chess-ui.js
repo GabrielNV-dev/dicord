@@ -370,6 +370,8 @@ export default {
         if (over && d.white && d.black && !d.rated?.[me().uid] && !ratingPending) {
           ratingPending = true;
           const e = d.over || replayCached(d.moves).status;
+          const my = sideOf(d, me().uid);      // cor que eu jogo (nada se estou só assistindo)
+          if (my) api.recordResult(e.winner ? (e.winner === my ? "w" : "l") : "d", String(d.n || 1));
           api.recordRating({ winner: e.winner, whiteUid: d.white.uid, blackUid: d.black.uid })
             .then(next => { if (next) { ratings[me().uid] = next; render(); } })
             .catch(e => console.warn("Rating:", e))

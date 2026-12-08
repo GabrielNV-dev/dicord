@@ -1,5 +1,6 @@
 // Grupos privados: até 10 participantes (você + 9 amigos), só amigos, só texto.
 import { db } from "./firebase.js";
+import { bump } from "./stats.js";
 import { collection, doc, addDoc, updateDoc, query, where, orderBy, limitToLast, onSnapshot, serverTimestamp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
 import { $, toast, avatar } from "./utils.js";
 import { state } from "./state.js";
@@ -184,6 +185,7 @@ async function sendMessage(e) {
   const g = activeGroup; input.value = "";
   try {
     await addDoc(collection(db, "groups", g.id, "messages"), { uid: state.me.uid, text, createdAt: serverTimestamp() });
+    bump("msgs");
     // mantém a lista ordenada pela última mensagem (regras só permitem alterar "last")
     updateDoc(doc(db, "groups", g.id), { last: { text: text.slice(0, 1000), uid: state.me.uid, at: serverTimestamp() } }).catch(() => {});
   } catch (err) { console.error(err); input.value = text; toast("Não foi possível enviar a mensagem."); }

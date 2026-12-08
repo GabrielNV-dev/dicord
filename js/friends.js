@@ -5,7 +5,8 @@ import { $, avatar, empty, btn, confirmTap, hhmm, dayLabel, openModal, closeModa
 import { state } from "./state.js";
 import { callPeerUid, startCall } from "./call.js";
 import { chatRef } from "./meta.js";
-import { isOnline, presenceText, presenceKind, bannerOf } from "./social.js";
+import { isOnline, presenceText, presenceKind } from "./social.js";
+import { renderCard } from "./profile-card.js";
 import { prefs, notify, setBadge } from "./notify.js";
 import { sfx } from "./sound.js";
 import { burst } from "./fx.js";
@@ -30,13 +31,10 @@ export function friendList() {
 
 export function openContact(f) {
   const u = watch.get(f.uid)?.user;
-  avatar($("ct-av"), f.username, u?.photo);
-  $("ct-name").textContent = f.username;
-  $("ct-banner").style.background = bannerOf(u?.banner);
-  $("ct-dot").dataset.kind = presenceKind(u);
-  $("ct-status").textContent = [u?.statusText, presenceText(u)].filter(Boolean).join(" · ");
-  $("ct-about").textContent = u?.about || "Sem descrição.";
-  $("ct-since").textContent = u?.createdAt?.toDate ? u.createdAt.toDate().toLocaleDateString("pt-BR", { day: "numeric", month: "long", year: "numeric" }) : "—";
+  renderCard($("ct-card"), {
+    uid: f.uid, name: f.username, user: u, kind: presenceKind(u), flat: true,
+    sub: [u?.statusText, presenceText(u)].filter(Boolean).join(" · ")
+  });
   const mute = () => $("ct-mute").textContent = prefs.isMuted(f.uid) ? "Reativar notificações" : "Silenciar notificações";
   mute();
   $("ct-mute").onclick = () => { prefs.setMuted(f.uid, !prefs.isMuted(f.uid)); mute(); renderLists(); };

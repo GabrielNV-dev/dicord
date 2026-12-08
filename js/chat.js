@@ -3,6 +3,7 @@ import { collection, doc, addDoc, updateDoc, deleteDoc, deleteField, query, wher
   from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
 import { $, avatar, toast, btn, confirmTap, hhmm, dayLabel, clock, safeImage, safeAudio, openModal, closeModal } from "./utils.js";
 import { state } from "./state.js";
+import { bump } from "./stats.js";
 import { renderLists, friendList, friendInfo, isTyping, openContact } from "./friends.js";
 import { showView } from "./nav.js";
 import { sfx } from "./sound.js";
@@ -251,6 +252,7 @@ async function post(data, other = state.current.uid) {
     const sending = addDoc(msgsCol(other), full);
     if (!full.call) sfx("send");
     await sending;
+    if (!full.call) bump("msgs");
     await bumpLast(other, full);
     return true;
   } catch (e) {

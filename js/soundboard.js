@@ -5,6 +5,7 @@
 //  - botão para não ouvir os efeitos dos outros.
 import { userPrefs } from "./audio.js";
 import { db } from "./firebase.js";
+import { bump } from "./stats.js";
 import { collection, doc, getDocs, setDoc, deleteDoc, serverTimestamp }
   from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
 import { $, toast } from "./utils.js";
@@ -317,6 +318,7 @@ async function addSound(file) {
     const { audio, dur } = await fileToSound(file);
     const name = file.name.replace(/\.[^.]+$/, "").replace(/[_-]+/g, " ").trim().slice(0, 14) || "meu som";
     await setDoc(doc(mineCol(), slot), { name, audio, dur, createdAt: serverTimestamp() });
+    bump("sounds");
     myList.push({ slot, name, audio, dur });
     myList.sort((a, b) => SLOTS.indexOf(a.slot) - SLOTS.indexOf(b.slot));
     render();

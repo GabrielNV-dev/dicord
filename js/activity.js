@@ -31,6 +31,7 @@ import { sfx } from "./sound.js";
 import { callInfo, hangup } from "./call.js";
 import { roomInfo } from "./groupcall.js";
 import { GAMES, gameById } from "./games/index.js";
+import { recordGame } from "./stats.js";
 
 const STALE_MS = 3 * 3600 * 1000;      // sessão sem mexer há 3 h = esquecida
 const FRESH_MS = 90 * 1000;            // sessão criada há menos que isso abre sozinha para todos
@@ -228,6 +229,8 @@ function api(slot) {
     get me() { return state.me; },
     getRating, isGone, toast, sfx,
     recordRating: args => recordRating(slot, args),
+    // conta a partida nas estatísticas/insígnias: result = "w" | "l" | "d"; round diferencia revanches
+    recordResult: (result, round = "") => recordGame(slot.id, slot.sid + ":" + round, result),
     act: fn => act(slot, fn)
   };
 }

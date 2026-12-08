@@ -135,6 +135,9 @@ export const ppt = {
   }
 };
 
+// resumo curto do estado final: separa revanches na mesma sessão
+const fnv = t => { let h = 2166136261; for (let i = 0; i < t.length; i++) { h ^= t.charCodeAt(i); h = Math.imul(h, 16777619); } return (h >>> 0).toString(36); };
+
 export function table(g) {
   const sideOf = (d, uid) => d.p.findIndex(x => x?.uid === uid);
   return {
@@ -228,6 +231,11 @@ export function table(g) {
           if (key === seen) return;              // repetição não corta a animação
           const prev = data && !(data.over !== null && d.over === null) ? data.s : null;
           seen = key; data = d; render(prev);
+          // fim de partida entre dois jogadores: conta nas insígnias (pedra-papel-tesoura não tem fim)
+          const side = sideOf(d, api.me.uid);
+          if (d.over !== null && !g.hands && side >= 0 && d.p[1]) {
+            api.recordResult(d.over < 0 ? "d" : d.over === side ? "w" : "l", fnv(key));
+          }
         },
         pill(d) {
           const side = sideOf(d, api.me.uid);
