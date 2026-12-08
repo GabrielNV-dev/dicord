@@ -1,0 +1,138 @@
+/* ==========================================================
+   Celular. Carregado por último; não muda nada no computador.
+   ========================================================== */
+@media (max-width:720px){
+  :root{
+    --safe-b:env(safe-area-inset-bottom,0px);
+    --safe-t:env(safe-area-inset-top,0px);
+    --i-back:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m15 5-7 7 7 7'/%3E%3C/svg%3E");
+    --i-send:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M22 2 11 13M22 2l-7 20-4-9-9-4z'/%3E%3C/svg%3E");
+  }
+  button{-webkit-tap-highlight-color:transparent}
+  /* menos de 16px faz o iPhone dar zoom ao tocar no campo */
+  input:not([type=checkbox]):not([type=range]):not([type=color]),textarea,select,#text,#pv-note{font-size:16px!important}
+
+  #app{height:100%;height:100dvh;padding-top:var(--safe-t)}
+  #app:not(.hidden){animation:none}   /* a escala da animação cortava as bordas */
+
+  /* ---------- botões de voltar viram uma seta ---------- */
+  .head .back,.group-head>button:first-child{flex:none;display:grid;place-items:center;width:40px;height:40px;padding:0;margin-left:-4px;font-size:0;background:transparent;color:var(--text)}
+  .head .back::before,.group-head>button:first-child::before{content:"";width:24px;height:24px;background:currentColor;-webkit-mask:var(--i-back) center/contain no-repeat;mask:var(--i-back) center/contain no-repeat}
+
+  /* ---------- início: lista de conversas ---------- */
+  .side-top{padding:10px 10px 8px}
+  .side-top input{min-height:42px}
+  .nav-item,.row.dm,.group-list-item{min-height:52px}
+  .row.dm:hover{transform:none}
+  .side-title .icon{width:40px;height:40px}
+  .dock{margin:0 8px calc(8px + var(--safe-b))}
+  .me{flex-wrap:nowrap;justify-content:flex-start}
+  .dock .icon{width:40px;height:40px}
+
+  /* ---------- amigos: título e botão em cima, abas embaixo ---------- */
+  #view-friends .head{gap:6px 8px}
+  #view-friends .head-title{display:flex;border:0;padding:0;font-size:17px}
+  #view-friends .head-title svg{display:none}
+  #view-friends .head-create-group{order:2;margin-left:auto;padding:8px 12px;font-size:13px}
+  #view-friends .tabs{order:3;width:100%;flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none;gap:2px}
+  #view-friends .tabs::-webkit-scrollbar{display:none}
+  #view-friends .tab{flex:1 0 auto;min-height:36px;padding:6px 6px;font-size:13px}
+  #fv-body{padding:12px 12px calc(16px + var(--safe-b))}
+  #friend-filter{width:100%}
+  .row.person{padding:10px 4px}
+  .row .acts .round-btn{width:42px;height:42px}
+  #add-form{flex-direction:column;align-items:stretch}
+  #add-form input{width:100%;flex:none;min-height:46px}
+  #add-form button{min-height:46px}
+  #friend-menu button{min-height:44px}
+
+  /* ---------- conversa ---------- */
+  .head{min-height:56px}
+  #view-chat .head{flex-wrap:nowrap;gap:4px;padding:8px 6px}
+  .peer-btn{flex:1;min-width:0;padding:4px}
+  .peer-text{min-width:0;text-align:left}
+  #chat-title,#chat-sub{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  #btn-profile{display:none!important}          /* tocar no nome já abre o perfil */
+  #view-chat .head-actions{flex:none;margin-left:0}
+  #view-chat .head-actions .icon{width:38px;height:40px}
+  .msg{overflow-wrap:anywhere}
+  .gif-msg-img,.msg .photo{max-width:100%;height:auto}
+  /* ações da mensagem (aparecem ao tocar) */
+  .msg-acts{top:auto;bottom:calc(100% - 22px);flex-direction:column;max-width:calc(100vw - 16px);padding:4px;border-radius:14px}
+  .msg-acts .quick,.msg-acts .cmds{display:flex;flex-wrap:wrap;justify-content:space-around}
+  .msg-acts button{min-width:40px;min-height:38px;font-size:13px}
+  .msg-acts .quick button{font-size:20px}
+
+  #send{padding:0 8px calc(8px + var(--safe-b))}
+  .compose{gap:2px}
+  .compose .icon,.send-btn{width:38px;height:40px}
+  #text{padding-left:4px;padding-right:4px}
+  #text.is-empty::before{display:block;overflow:hidden;text-overflow:ellipsis}
+  /* o botão de formatação só aparece quando há texto */
+  .compose:has(#text.is-empty) #btn-format[aria-pressed=false]{display:none}
+
+  /* ---------- grupos ---------- */
+  .group-overlay{padding:0}
+  .group-panel,.group-create-panel{width:100%;height:100%;height:100dvh;max-height:none;border:0;border-radius:0;padding-top:var(--safe-t)}
+  .group-head{gap:6px;padding:8px 10px;min-height:56px}
+  .group-titles{flex:1;min-width:0}
+  .group-titles b,.group-titles small{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .group-create-panel .group-head>button:last-child{width:40px;height:40px;font-size:22px}
+  .group-create-panel .group-head>button:first-child:not(:last-child){margin-left:0}
+  .group-msg{max-width:88%}
+
+  /* campos de grupo e canal: texto, GIF e botão redondo de enviar */
+  .group-compose{align-items:center;gap:4px;padding:8px 8px calc(8px + var(--safe-b))}
+  .group-compose input{min-height:44px;padding:10px 12px;text-overflow:ellipsis}
+  .srv-compose{align-items:center;gap:4px;margin:0 8px calc(8px + var(--safe-b));padding:5px 6px;border-radius:16px}
+  .srv-compose textarea::placeholder{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  button.gif-btn{min-width:40px;min-height:40px}
+  .group-compose>button[type=submit],.srv-compose>button[type=submit]{flex:none;display:grid;place-items:center;width:44px;height:42px;padding:0;font-size:0}
+  .group-compose>button[type=submit]::before,.srv-compose>button[type=submit]::before{content:"";width:20px;height:20px;background:currentColor;-webkit-mask:var(--i-send) center/contain no-repeat;mask:var(--i-send) center/contain no-repeat}
+
+  /* ---------- servidores ---------- */
+  .srv-head{gap:8px;padding:8px 10px}
+  .srv-head b{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .srv-head .icon{width:40px;height:40px}
+  .sm-text{overflow-wrap:anywhere}
+
+  /* ---------- janelas sobem de baixo ---------- */
+  .modal:not(#viewer){padding:0;place-items:end stretch;grid-template-columns:minmax(0,1fr)}
+  .modal:not(#viewer) .modal-card{width:100%;max-width:none;max-height:calc(100dvh - 24px - var(--safe-t));border-width:1px 0 0;border-radius:22px 22px 0 0;padding:18px 16px calc(18px + var(--safe-b));overscroll-behavior:contain}
+  .modal-card .modal-head .icon{width:40px;height:40px}
+  .themes{grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+
+  /* ---------- perfil de uma pessoa: tela inteira ---------- */
+  #pview.modal .modal-card.pv-win{display:flex;flex-direction:column;height:100dvh;max-height:100dvh;padding:0 0 var(--safe-b);gap:0;border:0;border-radius:0;overflow-y:auto;background:var(--panel)}
+  .pv-side{flex:none;overflow:visible;border-radius:0}
+  .pv-banner{height:calc(120px + var(--safe-t));border-radius:0}
+  .pv-id{padding:0 16px 20px}
+  .pv-avwrap{margin-top:-52px}
+  .pv-avwrap .avatar{width:92px;height:92px;font-size:38px;border-width:6px}
+  .pv-avwrap .dot{right:8px;bottom:8px;width:14px;height:14px;border-width:5px}
+  button.pv-btn{height:42px;min-width:42px}
+  #pv-actions>button.primary{flex:1}
+  .pv-actions>.pv-actions{width:100%}
+  .pv-menu button{min-height:44px}
+  .pv-main{flex:none;min-height:240px;padding:0 16px 16px;border-top:8px solid var(--bg)}
+  .pv-tabs{gap:18px;scrollbar-width:none}
+  button.pv-close{position:fixed;top:calc(10px + var(--safe-t));right:10px;width:40px;height:40px;border-radius:50%;background:rgba(0,0,0,.55);color:#fff}
+
+  /* ---------- meu cartão ---------- */
+  #me-pop{left:0;right:0;bottom:0;width:100%;max-width:none;max-height:calc(100dvh - 56px);overflow-y:auto;border-width:1px 0 0;border-radius:22px 22px 0 0;padding-bottom:var(--safe-b);box-shadow:0 0 0 100vmax rgba(0,0,0,.6)}
+  #me-pop .pcard{border-radius:22px 22px 0 0;overflow:visible}
+  #me-pop .pcard-banner{height:76px;border-radius:22px 22px 0 0}
+  .pmenu>button,.psub button{min-height:44px}
+
+  /* ---------- GIFs: painel na parte de baixo ---------- */
+  .gif-pop{left:0!important;bottom:0!important;width:100%;height:66dvh;max-height:calc(100dvh - 60px)!important;border-width:1px 0 0;border-radius:18px 18px 0 0;padding-bottom:var(--safe-b)}
+  button.gif-star{width:36px;height:36px}
+
+  /* ---------- chamada: controles numa linha ---------- */
+  .call-bar{gap:4px;padding:6px 4px 10px}
+  .call-bar .round{width:40px;height:42px;border-radius:14px}
+  .call-bar .round.danger{width:48px}
+  .call-bar .pill{gap:0;padding:0}
+  .call-bar .pill .round{width:36px}
+  .call-bar .pill{border-radius:14px}
+}

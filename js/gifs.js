@@ -181,7 +181,7 @@ export function openGifs(anchor, pick) {
   };
 
   home();
-  input.focus();
+  if (matchMedia("(hover: hover)").matches) input.focus();
 }
 
 function place() {
