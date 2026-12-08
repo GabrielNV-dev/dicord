@@ -1,12 +1,12 @@
 import { db } from "./firebase.js";
 import { doc, getDoc, setDoc, collection, query, where, onSnapshot, updateDoc, deleteDoc, serverTimestamp }
   from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
-import { $, avatar, empty, btn, confirmTap, hhmm, dayLabel, openModal, closeModal, toast, icon } from "./utils.js";
+import { $, avatar, empty, btn, confirmTap, hhmm, dayLabel, toast, icon } from "./utils.js";
 import { state } from "./state.js";
 import { callPeerUid, startCall } from "./call.js";
 import { chatRef } from "./meta.js";
 import { isOnline, presenceText, presenceKind } from "./social.js";
-import { renderCard } from "./profile-card.js";
+import { openProfile } from "./profile-view.js";
 import { prefs, notify, setBadge } from "./notify.js";
 import { sfx } from "./sound.js";
 import { burst } from "./fx.js";
@@ -29,22 +29,32 @@ export function friendList() {
   ];
 }
 
-export function openContact(f) {
-  const u = watch.get(f.uid)?.user;
-  renderCard($("ct-card"), {
-    uid: f.uid, name: f.username, user: u, kind: presenceKind(u), flat: true,
-    sub: [u?.statusText, presenceText(u)].filter(Boolean).join(" · ")
-  });
-  const mute = () => $("ct-mute").textContent = prefs.isMuted(f.uid) ? "Reativar notificações" : "Silenciar notificações";
-  mute();
-  $("ct-mute").onclick = () => { prefs.setMuted(f.uid, !prefs.isMuted(f.uid)); mute(); renderLists(); };
-  $("ct-remove").onclick = () => confirmTap($("ct-remove"), async () => {
-    const req = friendList().find(x => x.uid === f.uid)?.req;
-    if (!req) return;
-    try { await deleteDoc(doc(db, "requests", req)); closeModal("contact"); sfx("delete"); }
-    catch (e) { console.warn(e); toast("Não foi possível desfazer a amizade."); }
-  });
-  openModal("contact");
+export const openContact = f => openProfile({ uid: f.uid, name: f.username });
+
+/** Pedido ou amizade entre mim e a pessoa, se existir. */
+export function requestWith(uid) {
+  const out = reqId(state.me.uid, uid), inc = reqId(uid, state.me.uid);
+  if (reqIn[inc]) return { ...reqIn[inc], id: inc, incoming: true };
+  if (reqOut[out]) return { ...reqOut[out], id: out, incoming: false };
+  return null;
+}
+export const sendRequest = (uid, name) => setDoc(doc(db, "requests", reqId(state.me.uid, uid)), {
+  from: state.me.uid, fromName: state.me.username, to: uid, toName: name,
+  status: "pending", createdAt: serverTimestamp()
+});
+export const acceptRequest = id => {
+  sfx("success"); burst("🎉");
+  return updateDoc(doc(db, "requests", id), { status: "accepted", acceptedAt: serverTimestamp() });
+};
+
+// publica a minha lista de amigos, para eles verem os amigos em comum
+let published = null;
+function publishFriends() {
+  const uids = friendList().map(f => f.uid).sort(), key = uids.join();
+  if (key === published) return;
+  published = key;
+  setDoc(doc(db, "users", state.me.uid, "social", "friends"), { uids })
+    .catch(e => { published = null; console.warn("Lista de amigos:", e); });
 }
 
 export function initFriends({ onOpen: open, onGone: gone, onHome: home }) {
@@ -74,12 +84,8 @@ export function initFriends({ onOpen: open, onGone: gone, onHome: home }) {
       const uid = hit.data().uid;
       if (uid === me.uid) return fail("Esse é você mesmo.");
       const theirs = await getDoc(doc(db, "users", uid));
-      const id1 = reqId(me.uid, uid), id2 = reqId(uid, me.uid);
-      if (reqOut[id1] || reqIn[id2]) return fail("Já existe um pedido ou amizade com essa pessoa.");
-      await setDoc(doc(db, "requests", id1), {
-        from: me.uid, fromName: me.username, to: uid, toName: theirs.data().username,
-        status: "pending", createdAt: serverTimestamp()
-      });
+      if (requestWith(uid)) return fail("Já existe um pedido ou amizade com essa pessoa.");
+      await sendRequest(uid, theirs.data().username);
       $("add-user").value = "";
       msg.textContent = "Pedido enviado para " + theirs.data().username + ".";
       sfx("send");
@@ -123,7 +129,11 @@ function changed(uid) {
 export function startFriends() {
   const uid = state.me.uid;
   let firstIn = true, firstOut = true;
-  const update = () => { syncWatchers(); renderLists(); };
+  const update = () => {
+    syncWatchers(); renderLists();
+    if (!firstIn && !firstOut) publishFriends();   // só com as duas consultas carregadas
+    document.dispatchEvent(new Event("requestschange"));
+  };
   unsubs.push(onSnapshot(query(collection(db, "requests"), where("to", "==", uid)), s => {
     const before = reqIn;
     reqIn = {}; s.forEach(d => reqIn[d.id] = d.data());
@@ -158,6 +168,7 @@ export function stopFriends() {
   watch.forEach(w => w.unsubs.forEach(u => u()));
   watch.clear();
   reqIn = {}; reqOut = {};
+  published = null;
   setBadge(0);
   $("friend-search").value = $("friend-filter").value = "";
   for (const m of [dmRows, listRows, railRows]) m.clear();
@@ -286,7 +297,7 @@ function requestRow(id, name, incoming) {
   const del = () => deleteDoc(doc(db, "requests", id));
   if (incoming) {
     acts.append(
-      btn("Aceitar", "primary", () => { sfx("success"); burst("🎉"); updateDoc(doc(db, "requests", id), { status: "accepted" }); }),
+      btn("Aceitar", "primary", () => acceptRequest(id)),
       btn("Recusar", "", () => { sfx("delete"); del(); }));
   } else acts.append(btn("Cancelar", "", del));
   return row;

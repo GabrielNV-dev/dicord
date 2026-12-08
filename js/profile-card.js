@@ -1,5 +1,5 @@
-// Cartão de perfil (usado no menu do avatar, na prévia do editor, nos contatos e nos membros
-// de servidor) e a janela com todas as insígnias.
+// Cartão de perfil (usado no menu do avatar e na prévia do editor) e a janela com todas as
+// insígnias. O perfil aberto de uma pessoa fica em profile-view.js.
 import { db } from "./firebase.js";
 import { doc, getDoc } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
 import { $, avatar, safeImage, openModal } from "./utils.js";
@@ -121,7 +121,7 @@ export function renderCard(card, p) {
   return card;
 }
 
-function safeLink(v) {
+export function safeLink(v) {
   if (!v) return null;
   try { const url = new URL(/^https?:\/\//i.test(v) ? v : "https://" + v); return /^https?:$/.test(url.protocol) ? { href: url.href, host: url.host.replace(/^www\./, "") } : null; }
   catch (e) { return null; }
@@ -182,9 +182,3 @@ export function paintBadges() {
   }
 }
 document.addEventListener("badgeschange", () => { if (badgeCtx?.uid === state.me?.uid && !$("badges")?.classList.contains("hidden")) { badgeCtx.data = { s: state.me.stats, rating: state.me.rating }; paintBadges(); } });
-
-/* ---------- perfil de qualquer pessoa (ex.: membro de servidor) ---------- */
-export function openProfile({ uid, name, user, kind, sub }) {
-  renderCard($("pv-card"), { uid, name, user: user || {}, kind, sub, flat: true, since: user?.createdAt?.toDate?.() });
-  openModal("pview");
-}

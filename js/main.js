@@ -13,6 +13,7 @@ import { initVoice } from "./voice.js";
 import { initSoundboard, stopSoundboard } from "./soundboard.js";
 import { initGroups, startGroups, stopGroups } from "./groups.js";
 import { initServers, startServers, stopServers } from "./servers.js";
+import { initProfileView } from "./profile-view.js";
 import { initStats, startStats, stopStats, flush as flushStats } from "./stats.js";
 import { initActivities, startActivities, stopActivities } from "./activity.js";
 
@@ -30,6 +31,7 @@ initVoice();
 initSoundboard();
 initGroups();
 initServers();
+initProfileView();
 initActivities();
 initAudioExtras();
 closeChat();

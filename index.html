@@ -20,6 +20,7 @@
 <link rel="stylesheet" href="css/app.css">
 <link rel="stylesheet" href="css/profile.css">
 <link rel="stylesheet" href="css/badges.css">
+<link rel="stylesheet" href="css/profile-view.css">
 <!-- aplica o tema salvo antes da página aparecer (evita piscar) -->
 <script src="js/theme-init.js"></script>
 </head>
@@ -383,18 +384,24 @@
     </div>
   </div>
 </div>
-<div id="contact" class="modal hidden" role="dialog" aria-modal="true" aria-label="Contato">
-  <div class="modal-card">
-    <div class="modal-head"><h2>Contato</h2><button class="icon" type="button" data-close aria-label="Fechar"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 6 6 18M6 6l12 12"/></svg></button></div>
-    <div class="pcard flat" id="ct-card"></div>
-    <button type="button" class="wide" id="ct-mute"></button>
-    <button type="button" class="wide danger" id="ct-remove">Desfazer amizade</button>
-  </div>
-</div>
 <div id="pview" class="modal hidden" role="dialog" aria-modal="true" aria-label="Perfil">
-  <div class="modal-card">
-    <div class="modal-head"><h2>Perfil</h2><button class="icon" type="button" data-close aria-label="Fechar"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 6 6 18M6 6l12 12"/></svg></button></div>
-    <div class="pcard flat" id="pv-card"></div>
+  <div class="modal-card pv-win">
+    <button class="icon pv-close" type="button" data-close aria-label="Fechar"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 6 6 18M6 6l12 12"/></svg></button>
+    <div class="pv-side">
+      <div class="pv-banner" id="pv-banner"></div>
+      <div class="pv-id">
+        <span class="pv-avwrap"><span class="avatar" id="pv-av"></span><i class="dot" id="pv-dot"></i></span>
+        <h2 class="pv-name" id="pv-name"></h2>
+        <div class="pv-handle"><span id="pv-user"></span><small id="pv-pron"></small><span class="pv-badges hidden" id="pv-badges" title="Ver todas as insígnias"></span></div>
+        <div class="pv-actions"><div class="pv-actions" id="pv-actions" style="position:static;margin:0"></div><div class="pv-menu hidden" id="pv-menu" role="menu"></div></div>
+        <div id="pv-info"></div>
+        <section class="pv-sec" id="pv-note-sec"><h4>Nota (visível apenas para você)</h4><textarea id="pv-note" maxlength="256" aria-label="Nota sobre esta pessoa"></textarea></section>
+      </div>
+    </div>
+    <div class="pv-main">
+      <div class="pv-tabs" id="pv-tabs" role="tablist"></div>
+      <div class="pv-body" id="pv-body"></div>
+    </div>
   </div>
 </div>
 <div id="badges" class="modal hidden" role="dialog" aria-modal="true" aria-labelledby="bd-title">

@@ -18,8 +18,8 @@ import { $, toast, avatar, safeImage, hhmm, dayLabel, confirmTap } from "./utils
 import { state } from "./state.js";
 import { squarePhoto } from "./media.js";
 import { showView } from "./nav.js";
-import { presenceKind, presenceText } from "./social.js";
-import { openProfile } from "./profile-card.js";
+import { presenceKind } from "./social.js";
+import { openProfile } from "./profile-view.js";
 import { bump } from "./stats.js";
 import { sfx } from "./sound.js";
 import { joinVoiceChannel, leaveGroupCall, voiceRoom } from "./groupcall.js";
@@ -633,7 +633,7 @@ function renderMembers() {
       avatar(av, r.name, r.u?.photo); dot.dataset.kind = r.kind; wrap.append(av, dot);
       row.append(wrap, el("span", "mem-name", r.name));
       row.tabIndex = 0; row.setAttribute("role", "button"); row.title = "Ver perfil";
-      const see = () => openProfile({ uid: r.uid, name: r.name, user: r.uid === state.me.uid ? { ...state.me, createdAt: undefined } : r.u, kind: r.kind, sub: [r.u?.statusText, r.u ? presenceText(r.u) : ""].filter(Boolean).join(" · ") });
+      const see = () => openProfile({ uid: r.uid, name: r.name, user: r.u });
       row.onclick = see;
       row.onkeydown = e => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); see(); } };
       if (r.uid === s.owner) { const c = el("span", "mem-crown"); c.title = "Dono do servidor"; c.innerHTML = svg("crown"); row.append(c); }
@@ -700,6 +700,9 @@ function exitServerMode() {
   $("srv-menu")?.remove();
   renderRail();
 }
+
+export const myServers = () => servers;
+export const showServer = id => openServer(id);
 
 export function initServers() {
   $("add-server").onclick = openCreateServer;
