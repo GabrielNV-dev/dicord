@@ -12,25 +12,63 @@ const save = () => { try { localStorage.setItem(KEY, JSON.stringify(prefs)); } c
 export const userPrefs = uid => prefs.users[uid] || { vol: 100, mute: false, nosfx: false, novideo: false, note: "" };
 const setUser = (uid, patch) => { prefs.users[uid] = { ...userPrefs(uid), ...patch }; save(); apply(); };
 
-/* ---------- microfone ---------- */
-const mics = new Set();
-export const micConstraints = () => ({ echoCancellation: true, noiseSuppression: prefs.noise, autoGainControl: true });
-export function trackMic(stream) { stream.getAudioTracks().forEach(t => mics.add(t)); return stream; }
-async function setNoise(on) {
-  prefs.noise = on; save();
-  let pending = false;
-  for (const t of mics) {
-    if (t.readyState === "ended") { mics.delete(t); continue; }
-    try { await t.applyConstraints(micConstraints()); } catch (e) { console.warn(e); }
-    if (t.getSettings().noiseSuppression !== on) pending = true;
+/* ---------- microfone ----------
+   O que vai para a chamada é: microfone -> ganho (volume de entrada) -> faixa de saída.
+   Assim dá para trocar aparelho, filtros e volume sem reiniciar a chamada. */
+const mics = new Set();              // { raw, src, gain }
+let inCtx = null;
+export const micConstraints = (exact) => {
+  const studio = prefs.profile === "studio", voice = !prefs.profile || prefs.profile === "voice";
+  const flag = k => voice ? true : studio ? false : prefs[k] !== false;
+  return {
+    noiseSuppression: flag("noise"), echoCancellation: flag("echo"), autoGainControl: flag("agc"),
+    ...(prefs.input ? { deviceId: exact ? { exact: prefs.input } : { ideal: prefs.input } } : {})
+  };
+};
+const inVolume = () => (prefs.inVol ?? 100) / 100;
+
+export async function trackMic(stream) {
+  const raw = stream.getAudioTracks()[0];
+  if (!raw) return stream;
+  inCtx ||= new AudioContext();
+  await Promise.race([inCtx.resume(), new Promise(r => setTimeout(r, 800))]);
+  if (inCtx.state !== "running") return stream;      // sem processamento é melhor que mudo
+  const m = { raw, src: inCtx.createMediaStreamSource(new MediaStream([raw])), gain: inCtx.createGain() };
+  const dest = inCtx.createMediaStreamDestination(), out = dest.stream.getAudioTracks()[0];
+  m.gain.gain.value = inVolume();
+  m.src.connect(m.gain).connect(dest);
+  mics.add(m);
+  const stop = out.stop.bind(out);
+  out.stop = () => { stop(); m.raw.stop(); m.src.disconnect(); m.gain.disconnect(); mics.delete(m); };
+  return new MediaStream([out, ...stream.getVideoTracks()]);
+}
+
+async function refreshMics() {
+  save();
+  for (const m of mics) {
+    try {
+      m.raw.stop();                    // libera antes, senão o navegador mantém os filtros antigos
+      const raw = (await navigator.mediaDevices.getUserMedia({ audio: micConstraints(true) })
+        .catch(() => navigator.mediaDevices.getUserMedia({ audio: true }))).getAudioTracks()[0];
+      if (!mics.has(m)) { raw.stop(); continue; }
+      m.src.disconnect(); m.raw = raw;
+      m.src = inCtx.createMediaStreamSource(new MediaStream([raw])); m.src.connect(m.gain);
+    } catch (e) { console.warn(e); toast("Não foi possível trocar o microfone."); }
   }
-  if (pending) toast("Seu navegador só aplica essa mudança na próxima chamada.");
 }
 
 /* ---------- volume por pessoa (até 200%) ---------- */
 let ctx = null;
 const boosts = new Map();          // elemento -> { stream, id, src, gain }
 const audioCtx = () => { ctx ||= new AudioContext(); if (ctx.state === "suspended") ctx.resume(); return ctx; };
+
+const outVolume = () => (prefs.outVol ?? 100) / 100;
+function sink(target) {
+  const id = prefs.output || "";
+  if (!target.setSinkId || target.papoSink === id || (target.papoSink === undefined && !id)) return;
+  target.papoSink = id;
+  target.setSinkId(id).catch(e => console.warn("Saída de áudio:", e));
+}
 
 function route(media, uid) {
   const p = userPrefs(uid), deaf = $("u-deaf").classList.contains("off");
@@ -46,10 +84,15 @@ function route(media, uid) {
   const boosted = !!b && p.vol > 100 && ctx.state === "running";
   if (b) b.gain.gain.value = boosted && !silent ? p.vol / 100 : 0;
   media.muted = boosted || silent;
-  media.volume = Math.min(1, p.vol / 100);
+  media.volume = Math.min(1, p.vol / 100) * outVolume();
+  if (boosted && !silent) b.gain.gain.value = p.vol / 100 * outVolume();
+  sink(media);
 }
 
 function apply() {
+  const screen = $("screen-video");
+  screen.volume = outVolume(); sink(screen);
+  if (ctx) sink(ctx);
   const peer = callInfo()?.peer, remote = $("remote-video");
   if (peer) { route(remote, peer.uid); remote.classList.toggle("cm-novideo", userPrefs(peer.uid).novideo); }
   document.querySelectorAll(".gt[data-uid]").forEach(t => {
@@ -86,7 +129,7 @@ function check(text, value, fn) {
   l.append(el("span", "", text), i); return l;
 }
 
-async function testMic(button, meter) {
+async function testMic(button, meter, listen = true) {
   if (stopTest) return stopTest();
   let stream;
   try { stream = await navigator.mediaDevices.getUserMedia({ audio: micConstraints() }); }
@@ -94,23 +137,25 @@ async function testMic(button, meter) {
   if (!button.isConnected) return stream.getTracks().forEach(t => t.stop());
   const c = audioCtx(), src = c.createMediaStreamSource(stream), an = c.createAnalyser(), hear = new Audio();
   an.fftSize = 512; src.connect(an);
-  hear.srcObject = stream; hear.play().catch(() => {});       // você ouve a própria voz
+  if (listen) { hear.srcObject = stream; hear.play().catch(() => {}); sink(hear); }   // ouvir a própria voz
   const data = new Uint8Array(an.fftSize);
   const timer = setInterval(() => {
     an.getByteTimeDomainData(data);
-    meter.value = Math.min(1, Math.sqrt(data.reduce((a, v) => a + (v - 128) ** 2, 0) / data.length) / 40);
+    meter.value = Math.min(1, Math.sqrt(data.reduce((a, v) => a + (v - 128) ** 2, 0) / data.length) / 40 * inVolume());
   }, 80);
-  button.textContent = "Parar";
+  button.textContent = listen ? "Parar" : "Ouvir minha voz";
   stopTest = () => {
+    button.onclick = () => testMic(button, meter);
     stopTest = null; clearInterval(timer); src.disconnect(); hear.srcObject = null;
     stream.getTracks().forEach(t => t.stop()); meter.value = 0; button.textContent = "Testar";
   };
+  button.onclick = () => { stopTest(); if (!listen) testMic(button, meter); };   // só medindo -> passa a ouvir
 }
 
 function noisePanel(x, y) {
   const m = open(x, y), meter = el("meter");
   const test = item("Testar", () => testMic(test, meter), "cm-test");
-  m.append(check("Supressão de ruído", prefs.noise, async on => { await setNoise(on); if (stopTest) { stopTest(); testMic(test, meter); } }),
+  m.append(check("Supressão de ruído", micConstraints().noiseSuppression, async on => { prefs.noise = on; prefs.profile = "custom"; await refreshMics(); if (stopTest) { stopTest(); testMic(test, meter); } }),
     el("small", "", "Filtro do próprio navegador. Use fone no teste para evitar microfonia."), test, meter);
 }
 
@@ -144,7 +189,57 @@ function userMenu(uid, name, x, y) {
     item("Copiar ID do usuário", () => navigator.clipboard.writeText(uid).then(() => toast("ID copiado."), () => toast("Não foi possível copiar."))));
 }
 
+/* ---------- menu de voz (setinha ao lado do microfone) ---------- */
+function select(title, options, value, fn) {
+  const l = el("label", "cm-field"), s = el("select");
+  for (const [v, text] of options) s.append(new Option(text, v));
+  s.value = options.some(o => o[0] === value) ? value : options[0]?.[0];
+  s.onchange = () => fn(s.value);
+  l.append(el("span", "", title), s); return l;
+}
+function slider(title, value, fn) {
+  const l = el("label", "cm-field"), r = el("input"), t = el("span", "", `${title}: ${value}%`);
+  Object.assign(r, { type: "range", min: 0, max: 100, value });
+  r.oninput = () => { t.textContent = `${title}: ${r.value}%`; fn(+r.value); };
+  l.append(t, r); return l;
+}
+
+async function voiceMenu(x, y) {
+  const m = open(x, y);
+  const devices = await navigator.mediaDevices.enumerateDevices().catch(() => []);
+  if (box !== m) return;
+  const list = (kind, name) => [["", "Padrão do sistema"], ...devices.filter(d => d.kind === kind && d.deviceId && d.deviceId !== "default")
+    .map((d, i) => [d.deviceId, d.label || `${name} ${i + 1}`])];
+  const meter = el("meter"), test = item("Testar", () => testMic(test, meter), "cm-test");
+  const restartTest = () => { stopTest?.(); testMic(test, meter, false); };
+  const change = async () => { await refreshMics(); restartTest(); };
+  const custom = el("div");
+  const paintCustom = () => custom.replaceChildren(...(prefs.profile !== "custom" ? [] :
+    [["noise", "Supressão de ruído"], ["echo", "Cancelamento de eco"], ["agc", "Ganho automático"]]
+      .map(([k, text]) => check(text, prefs[k] !== false, v => { prefs[k] = v; change(); }))));
+  paintCustom();
+  m.append(
+    select("Dispositivo de entrada", list("audioinput", "Microfone"), prefs.input || "", v => { prefs.input = v; change(); }),
+    select("Perfil de entrada", [["voice", "Isolamento de voz"], ["studio", "Estúdio (sem filtros)"], ["custom", "Personalizado"]], prefs.profile || "voice", v => { prefs.profile = v; paintCustom(); change(); }),
+    custom);
+  if (HTMLMediaElement.prototype.setSinkId) m.append(select("Dispositivo de saída", list("audiooutput", "Saída"), prefs.output || "", v => { prefs.output = v; save(); apply(); }));
+  else m.append(el("small", "", "Este navegador não permite escolher o dispositivo de saída."));
+  m.append(
+    slider("Volume de entrada", prefs.inVol ?? 100, v => { prefs.inVol = v; save(); mics.forEach(x => { x.gain.gain.value = inVolume(); }); }),
+    el("span", "", "Nível de entrada"), meter,
+    slider("Volume de saída", prefs.outVol ?? 100, v => { prefs.outVol = v; save(); apply(); }),
+    check("Desativar áudio", $("u-deaf").classList.contains("off"), v => { if ($("u-deaf").classList.contains("off") !== v) $("u-deaf").click(); }),
+    el("small", "", "⚙ Configurações de voz: use fone para testar."), test);
+  testMic(test, meter, false);
+  m.style.top = Math.max(8, Math.min(y - m.offsetHeight, innerHeight - m.offsetHeight - 8)) + "px";
+}
+
 export function initAudioExtras() {
+  for (const id of ["c-mic", "u-mic", "vp-mic"]) {
+    const a = el("button", "cm-arrow", "⌃"); a.type = "button"; a.title = "Opções de voz"; a.setAttribute("aria-label", a.title);
+    a.onclick = e => { e.stopPropagation(); const r = a.getBoundingClientRect(); voiceMenu(r.left - 120, r.top - 8); };
+    $(id)?.after(a);
+  }
   document.addEventListener("contextmenu", e => {
     const tile = e.target.closest(".gt[data-uid]"), peer = e.target.closest("#stage") && callInfo()?.peer;
     if (!tile && !peer) return;

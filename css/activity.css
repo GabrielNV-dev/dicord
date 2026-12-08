@@ -229,3 +229,9 @@
 .gt.cm-novideo video{opacity:0}
 .gt.cm-novideo .gt-av{display:grid!important;opacity:1!important}
 .cm-hide-nocam .gt[data-uid]:not(.has-cam){display:none}
+
+.cm-field{display:grid;gap:4px}
+.cm-field select{width:100%;padding:6px;border-radius:6px;background:var(--input);color:var(--text);border:1px solid var(--line)}
+.cm-box meter{height:14px}
+.cm-arrow{flex:none;align-self:center;padding:4px 5px;margin-left:-4px;border-radius:6px;background:transparent;color:var(--muted);font-size:14px;line-height:1}
+.cm-arrow:hover{background:var(--hover);color:var(--text)}
