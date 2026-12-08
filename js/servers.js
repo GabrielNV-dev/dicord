@@ -15,6 +15,7 @@ import {
   limitToLast, documentId, serverTimestamp, arrayUnion, arrayRemove, deleteField
 } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
 import { $, toast, avatar, safeImage, hhmm, dayLabel, confirmTap } from "./utils.js";
+import { gifButton, gifImage, safeGif } from "./gifs.js";
 import { state } from "./state.js";
 import { squarePhoto } from "./media.js";
 import { showView } from "./nav.js";
@@ -564,7 +565,10 @@ function renderMessages(list, s, ch) {
       head.append(nm, el("time", "", `${dayLabel(when)} ${hhmm(when)}`));
       body.append(head);
     }
-    const txt = el("div", "sm-text"); txt.append(linkify(m.text || "")); body.append(txt);
+    const txt = el("div", "sm-text");
+    if (safeGif(m.gif)) txt.append(gifImage(m.gif, () => { if (atBottom) box.scrollTop = box.scrollHeight; }));
+    else txt.append(linkify(m.text || ""));
+    body.append(txt);
     row.append(left, body);
     if (m.uid === state.me.uid || owner) {
       const del = el("button", "sm-del", "×"); del.type = "button"; del.title = "Apagar mensagem"; del.setAttribute("aria-label", "Apagar mensagem");
@@ -710,6 +714,18 @@ export function initServers() {
   $("srv-invite-btn").onclick = openInvite;
   $("srv-back").onclick = () => $("app").classList.remove("chatting");
   $("srv-compose").onsubmit = sendMessage;
+  $("srv-input").after(gifButton(() => {
+    const s = current(), ch = activeCh;
+    if (!s || !ch) return null;
+    return async url => {
+      try {
+        await addDoc(collection(db, "servers", s.id, "channels", ch, "messages"),
+          { uid: state.me.uid, name: state.me.username, text: "GIF", gif: url, createdAt: serverTimestamp() });
+        bump("msgs");
+        sfx("send");
+      } catch (err) { console.error(err); toast("Não foi possível enviar o GIF."); }
+    };
+  }));
   $("srv-input").addEventListener("input", autoGrow);
   $("srv-input").addEventListener("keydown", e => {
     if (e.key === "Enter" && !e.shiftKey && !e.isComposing) { e.preventDefault(); $("srv-compose").requestSubmit(); }

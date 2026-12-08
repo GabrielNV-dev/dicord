@@ -3,6 +3,7 @@ import { db } from "./firebase.js";
 import { bump } from "./stats.js";
 import { collection, doc, addDoc, updateDoc, query, where, orderBy, limitToLast, onSnapshot, serverTimestamp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
 import { $, toast, avatar } from "./utils.js";
+import { gifButton, gifImage, safeGif } from "./gifs.js";
 import { state } from "./state.js";
 import { friendList } from "./friends.js";
 import { joinGroupCall, leaveGroupCall, activeCallOf, inGroupCall } from "./groupcall.js";
@@ -149,7 +150,11 @@ function ensureChat() {
   const form = el("form", "group-compose"); form.id = "group-compose";
   const input = el("input"); input.id = "group-message"; input.maxLength = 1000; input.placeholder = "Enviar mensagem ao grupo…"; input.autocomplete = "off";
   const send = el("button", "primary", "Enviar"); send.type = "submit";
-  form.append(input, send); form.onsubmit = sendMessage;
+  const gif = gifButton(() => {
+    const g = activeGroup;
+    return g && (url => postGroup(g, { text: "GIF", gif: url }));
+  });
+  form.append(input, gif, send); form.onsubmit = sendMessage;
   panel.append(head, strip, body, form); overlay.append(panel); document.body.append(overlay);
 }
 
@@ -168,7 +173,7 @@ function openGroup(g) {
     snap.forEach(d => {
       const m = d.data(), mine = m.uid === state.me.uid;
       const row = el("article", "group-msg" + (mine ? " mine" : ""));
-      row.append(el("b", "", mine ? "Você" : (g.memberNames?.[m.uid] || "Membro")), el("p", "", m.text || ""));
+      row.append(el("b", "", mine ? "Você" : (g.memberNames?.[m.uid] || "Membro")), safeGif(m.gif) ? gifImage(m.gif, () => { messages.scrollTop = messages.scrollHeight; }) : el("p", "", m.text || ""));
       if (m.createdAt?.toDate) row.append(el("time", "", m.createdAt.toDate().toLocaleString("pt-BR", { hour: "2-digit", minute: "2-digit", day: "2-digit", month: "2-digit" })));
       messages.append(row);
     });
@@ -182,13 +187,18 @@ async function sendMessage(e) {
   e.preventDefault();
   const input = $("group-message"), text = input.value.trim();
   if (!text || !activeGroup) return;
-  const g = activeGroup; input.value = "";
+  input.value = "";
+  if (!await postGroup(activeGroup, { text })) input.value = text;
+}
+
+async function postGroup(g, data) {
   try {
-    await addDoc(collection(db, "groups", g.id, "messages"), { uid: state.me.uid, text, createdAt: serverTimestamp() });
+    await addDoc(collection(db, "groups", g.id, "messages"), { uid: state.me.uid, ...data, createdAt: serverTimestamp() });
     bump("msgs");
     // mantém a lista ordenada pela última mensagem (regras só permitem alterar "last")
-    updateDoc(doc(db, "groups", g.id), { last: { text: text.slice(0, 1000), uid: state.me.uid, at: serverTimestamp() } }).catch(() => {});
-  } catch (err) { console.error(err); input.value = text; toast("Não foi possível enviar a mensagem."); }
+    updateDoc(doc(db, "groups", g.id), { last: { text: data.text.slice(0, 1000), uid: state.me.uid, at: serverTimestamp() } }).catch(() => {});
+    return true;
+  } catch (err) { console.error(err); toast("Não foi possível enviar a mensagem."); return false; }
 }
 
 /* ---------- ligação em grupo ---------- */

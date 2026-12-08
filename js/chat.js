@@ -2,6 +2,7 @@ import { db } from "./firebase.js";
 import { collection, doc, addDoc, updateDoc, deleteDoc, deleteField, query, where, orderBy, limitToLast, onSnapshot, serverTimestamp }
   from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
 import { $, avatar, toast, btn, confirmTap, hhmm, dayLabel, clock, safeImage, safeAudio, openModal, closeModal } from "./utils.js";
+import { gifButton, gifImage, safeGif } from "./gifs.js";
 import { state } from "./state.js";
 import { bump } from "./stats.js";
 import { renderLists, friendList, friendInfo, isTyping, openContact } from "./friends.js";
@@ -442,6 +443,17 @@ export function initChat() {
   EMOJIS.forEach(e => emoji.append(btn(e, "", () => insertEmoji(e))));
   emoji.addEventListener("mousedown", e => e.preventDefault());
   $("btn-emoji").onclick = () => emoji.classList.toggle("hidden");
+  const gif = gifButton(() => {
+    const other = state.current?.uid;
+    if (!other) return null;
+    emoji.classList.add("hidden");
+    return url => {
+      const extra = state.current?.uid === other ? takeReply() : {};
+      post({ gif: url, ...extra }, other);
+    };
+  }, "icon gif-btn");
+  gif.id = "btn-gif";
+  $("btn-emoji").before(gif);
   $("btn-format").onclick = () => {
     const on = !bar.classList.toggle("hidden");
     $("btn-format").setAttribute("aria-pressed", String(on));
@@ -627,7 +639,7 @@ function forward(m) {
     list.append(btn(f.username, "wide", async () => {
       closeModal("forward");
       const data = { text: m.text || "", forwarded: true };
-      for (const k of ["rich", "image", "audio", "dur"]) if (m[k] !== undefined) data[k] = m[k];
+      for (const k of ["rich", "image", "audio", "dur", "gif"]) if (m[k] !== undefined) data[k] = m[k];
       if (await post(data, f.uid)) toast("Encaminhada para " + f.username + ".", 2500);
     }));
   });
@@ -646,7 +658,7 @@ function makeActions(el, id, m, mine, createdMs) {
     btn(m.pinned ? "Desafixar" : "Fixar", "", () => pin(id, !cache.get(id).pinned)));
   if (m.text) row.append(btn("Copiar", "", () => copyText(cache.get(id).text)));
   if (mine && createdMs && Date.now() - createdMs < WINDOW_MS) {
-    if (!m.audio && !m.forwarded) row.append(btn("Editar", "act-own", () => startEditing(id)));
+    if (!m.audio && !m.gif && !m.forwarded) row.append(btn("Editar", "act-own", () => startEditing(id)));
     row.append(btn("Apagar", "act-own", b => confirmTap(b, () => removeMessage(id))));
   }
   acts.append(reacts, row);
@@ -798,6 +810,7 @@ function fillMessage(el, id, m) {
     el.append(img);
   }
   if (safeAudio(m.audio)) el.append(audioPlayer(m));
+  if (safeGif(m.gif)) { const end = atBottom(); el.append(gifImage(m.gif, () => { if (end) toEnd(); })); }
   const text = typeof m.text === "string" ? m.text : "";
   el.classList.toggle("emoji-only", !!text && !m.image && !m.replyTo && bigEmoji(text));
   if (text) {

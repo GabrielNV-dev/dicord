@@ -8,6 +8,13 @@ export const firebaseConfig = {
   appId: "1:728239788298:web:02eeca9eb3386c6ee46af3"
 };
 
+/* ========= GIFs (KLIPY) =========
+   Sem chave, o seletor mostra só os GIFs do próprio Papo (pasta assets/gifs).
+   Para buscar milhões de GIFs, crie uma chave grátis em https://partner.klipy.com
+   e cole abaixo. A chave de teste tem limite de chamadas; depois peça a de produção
+   no mesmo painel. Atenção: o que está neste arquivo é visível para quem usa o site. */
+export const KLIPY_KEY = "";
+
 /* ========= WEBRTC =========
    STUN descobre o IP público de cada pessoa, mas NÃO atravessa todo tipo de rede
    (4G/5G de várias operadoras, Wi-Fi de empresa/escola, NAT simétrico). Nesses casos
