@@ -105,7 +105,7 @@ function paintLookPickers() {
     const d = document.createElement("span");
     d.className = "opt-demo" + (o.id === "none" ? " none" : "");
     if (o.id === "none") d.textContent = "∅";
-    else applyLook(d, { frame: o.id }, { particles: 4 });
+    else applyLook(d, { frame: o.id });
     return d;
   });
   make($("pf-cstyles"), CSTYLES, "cardStyle", o => {
@@ -113,7 +113,7 @@ function paintLookPickers() {
     d.className = "opt-demo cs";
     d.style.setProperty("--acc", draft.accent);
     d.append(document.createElement("i"), document.createElement("i"));
-    applyLook(d, { cardStyle: o.id }, { particles: 0 });
+    applyLook(d, { cardStyle: o.id });
     return d;
   });
   // a cor de destaque muda o visual das miniaturas de estilo

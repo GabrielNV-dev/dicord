@@ -54,7 +54,7 @@ function paintAll() {
 function paintHead() {
   const p = cur, u = p.user;
   $("pview").style.setProperty("--acc", accentOf(u.accent));
-  applyLook($("pview").querySelector(".pv-win"), u, { particles: 26 });
+  applyLook($("pview").querySelector(".pv-win"), u, { live: true, outside: true });
 
   const banner = $("pv-banner");
   paintBanner(banner, u);

@@ -6,6 +6,7 @@ import { $, avatar, safeImage, openModal } from "./utils.js";
 import { state } from "./state.js";
 import { BADGES, CATS, TIERS, evaluate, bestOf, badgeById } from "./badges.js";
 import { loadStats, ctxOf } from "./stats.js";
+import { mountFx, FX_FRAMES } from "./frames-fx.js";
 
 export const BANNER_COLORS = ["#5865f2", "#3ba55d", "#eb459e", "#f0b232", "#ed4245", "#1abc9c", "#9b59b6", "#80848e"];
 const HEX = /^#[0-9a-f]{6}$/i;
@@ -15,9 +16,13 @@ export const accentOf = c => colorOr(c, "#8b6cff");
 
 /* ---------- bordas elementais e estilos de cartão ---------- */
 export const FRAMES = [
-  { id: "none", name: "Sem borda" }, { id: "fire", name: "🔥 Fogo" }, { id: "water", name: "💧 Água" },
-  { id: "wind", name: "🌪️ Vento" }, { id: "earth", name: "🌿 Terra" }, { id: "lightning", name: "⚡ Raio" },
-  { id: "ice", name: "❄️ Gelo" }, { id: "shadow", name: "🌑 Sombra" }, { id: "aura", name: "✨ Aura" }
+  { id: "none", name: "Sem borda" }, { id: "fire", name: "🔥 Fogo" }, { id: "blueflame", name: "🔵 Fogo azul" },
+  { id: "soulfire", name: "👻 Fogo fantasma" }, { id: "lava", name: "🌋 Lava" }, { id: "water", name: "💧 Água" },
+  { id: "storm", name: "⛈️ Tempestade" }, { id: "wind", name: "🌪️ Vento" }, { id: "earth", name: "🌿 Terra" },
+  { id: "lightning", name: "⚡ Raio" }, { id: "ice", name: "❄️ Gelo" }, { id: "shadow", name: "🌑 Sombra" },
+  { id: "sakura", name: "🌸 Sakura" }, { id: "galaxy", name: "🌌 Galáxia" }, { id: "matrix", name: "💚 Matrix" },
+  { id: "acid", name: "☣️ Ácido" }, { id: "blood", name: "🩸 Sangue" }, { id: "rainbow", name: "🌈 RGB" },
+  { id: "gold", name: "👑 Ouro" }, { id: "glitch", name: "📺 Glitch" }, { id: "aura", name: "✨ Aura" }
 ];
 export const CSTYLES = [
   { id: "default", name: "Padrão" }, { id: "glass", name: "Vidro" }, { id: "neon", name: "Neon" },
@@ -26,30 +31,22 @@ export const CSTYLES = [
 export const frameOf = v => FRAMES.some(f => f.id === v) ? v : "none";
 export const cstyleOf = v => CSTYLES.some(c => c.id === v) ? v : "default";
 
-/** Aplica borda + estilo num elemento (cartão, janela, miniatura) e cria as partículas. */
-export function applyLook(node, { frame, cardStyle } = {}, { particles = 12 } = {}) {
-  const f = frameOf(frame), c = cstyleOf(cardStyle);
+/** Aplica borda + estilo num elemento. live = com efeitos animados (canvas);
+ *  outside = o efeito também sai para fora da borda (janela de perfil). */
+export function applyLook(node, { frame, cardStyle, accent } = {}, { live = false, outside = false } = {}) {
+  const f = frameOf(frame), c = cstyleOf(cardStyle), acc = accentOf(accent);
   node.classList.add("fx-frame");
   node.dataset.frame = f;
   node.dataset.cs = c;
-  node.querySelector(":scope > .fx-p")?.remove();
-  if (f === "none") return node;
-  const layer = document.createElement("span");
-  layer.className = "fx-p";
-  layer.setAttribute("aria-hidden", "true");
-  for (let i = 0; i < particles; i++) {
-    const n = document.createElement("i");
-    const st = n.style;
-    st.setProperty("--x", Math.round(Math.random() * 96 + 2) + "%");
-    st.setProperty("--y", Math.round(Math.random() * 90 + 5) + "%");
-    st.setProperty("--s", (3 + Math.random() * 4).toFixed(1) + "px");
-    st.setProperty("--d", (-Math.random() * 6).toFixed(2) + "s");
-    st.setProperty("--t", (3 + Math.random() * 4).toFixed(2) + "s");
-    st.setProperty("--dx", Math.round(Math.random() * 40 - 20) + "px");
-    st.setProperty("--r", Math.round(Math.random() * 50 - 25) + "deg");
-    layer.append(n);
+  const cur = node._fx;
+  if (!live || f === "none" || !FX_FRAMES.includes(f)) { cur?.destroy(); return node; }
+  if (cur && cur.frame === f && cur.outside === outside) {
+    cur.setAccent(acc);
+    if (!cur.canvas.isConnected) cur.host.append(cur.canvas);
+    return node;
   }
-  node.append(layer);
+  cur?.destroy();
+  mountFx(node, f, { outside, accent: acc });
   return node;
 }
 
@@ -144,7 +141,7 @@ export function renderCard(card, p) {
   all.onclick = e => { e.stopPropagation(); openBadges({ uid: p.uid, name: p.name, user: u, since }); };
   body.append(all);
   card.append(banner, body);
-  applyLook(card, u);
+  applyLook(card, u, { live: true });
 
   // insígnias: usa o que já sabemos (o meu) ou busca
   const paint = d => {

@@ -11,7 +11,6 @@
   --fill:linear-gradient(var(--panel),var(--panel));
   background:var(--fill);
 }
-.fx-frame > .fx-p{position:absolute;inset:0;overflow:hidden;pointer-events:none;border-radius:inherit;z-index:3}
 
 /* ---------- borda animada ---------- */
 .fx-frame[data-frame]:not([data-frame="none"]){
@@ -19,7 +18,7 @@
   border:var(--bw) solid transparent;
   background:
     var(--fill) padding-box,
-    conic-gradient(from var(--ang),var(--f1),var(--f2),var(--f3),var(--f2),var(--f1)) border-box;
+    var(--conic,conic-gradient(from var(--ang),var(--f1),var(--f2),var(--f3),var(--f2),var(--f1))) border-box;
   animation:fx-spin var(--spd,4s) linear infinite, var(--pulse,fx-breathe) var(--ps,2.4s) ease-in-out infinite;
 }
 @keyframes fx-spin{to{--ang:360deg}}
@@ -48,43 +47,19 @@
 .fx-frame[data-frame=lightning]{--f1:#ffe600;--f2:#9b5cff;--f3:#ffffff;--spd:1.6s;--pulse:fx-zap;--ps:3s}
 .fx-frame[data-frame=ice]{--f1:#6fd0ff;--f2:#eafcff;--f3:#3d8bff;--spd:7s;--ps:3.6s}
 .fx-frame[data-frame=shadow]{--f1:#14002b;--f2:#8a3dff;--f3:#000;--spd:5s;--ps:3s}
+.fx-frame[data-frame=blueflame]{--f1:#1e63ff;--f2:#5cc8ff;--f3:#e0f4ff;--spd:2.6s;--pulse:fx-flicker;--ps:1.4s}
+.fx-frame[data-frame=soulfire]{--f1:#00c46a;--f2:#7dffb2;--f3:#e6fff0;--spd:2.8s;--pulse:fx-flicker;--ps:1.5s}
+.fx-frame[data-frame=lava]{--f1:#ff2a00;--f2:#ff8a00;--f3:#3a0500;--spd:6s;--pulse:fx-flicker;--ps:2.2s}
+.fx-frame[data-frame=storm]{--f1:#3b4a66;--f2:#8fb4ff;--f3:#ffffff;--spd:3.4s;--pulse:fx-zap;--ps:3.4s}
+.fx-frame[data-frame=sakura]{--f1:#ff9bbd;--f2:#ffd1e0;--f3:#ffffff;--spd:8s;--ps:3.4s}
+.fx-frame[data-frame=galaxy]{--f1:#3b1d8f;--f2:#b455ff;--f3:#4de1ff;--spd:7s;--ps:3.6s}
+.fx-frame[data-frame=matrix]{--f1:#00ff5a;--f2:#008f32;--f3:#b6ffcb;--spd:3s;--ps:2s}
+.fx-frame[data-frame=acid]{--f1:#a6ff00;--f2:#29c200;--f3:#eaff9a;--spd:4s;--ps:2.2s}
+.fx-frame[data-frame=blood]{--f1:#d10020;--f2:#5a0008;--f3:#1a0003;--spd:7s;--ps:3s}
+.fx-frame[data-frame=rainbow]{--f1:#ff3b6b;--f2:#3bd1ff;--f3:#9b5cff;--conic:conic-gradient(from var(--ang),#f33,#fb3,#3f6,#3df,#63f,#f3d,#f33);--spd:3.5s;--ps:2.4s}
+.fx-frame[data-frame=gold]{--f1:#b8860b;--f2:#ffd54a;--f3:#fff3b0;--spd:5s;--ps:2.8s}
+.fx-frame[data-frame=glitch]{--f1:#00f0ff;--f2:#ff2bd6;--f3:#ffffff;--spd:1.3s;--pulse:fx-zap;--ps:2.2s}
 .fx-frame[data-frame=aura]{--f1:var(--acc);--f2:color-mix(in srgb,var(--acc) 45%,#fff);--f3:color-mix(in srgb,var(--acc) 60%,#000);--spd:5s;--ps:2.8s}
-
-/* ---------- partículas (criadas em JS: <span class="fx-p"><i>…) ---------- */
-.fx-p i{position:absolute;left:var(--x,50%);width:var(--s,5px);height:var(--s,5px);opacity:0;animation-delay:var(--d,0s);animation-duration:var(--t,4s);animation-iteration-count:infinite;animation-timing-function:linear}
-
-/* subir (fogo, água, sombra) */
-[data-frame=fire] .fx-p i,[data-frame=water] .fx-p i,[data-frame=shadow] .fx-p i{bottom:-8px;animation-name:fx-rise}
-@keyframes fx-rise{
-  0%{transform:translate(0,0) scale(1);opacity:0}
-  12%{opacity:var(--o,.9)}
-  100%{transform:translate(var(--dx,12px),-150px) scale(.2);opacity:0}
-}
-[data-frame=fire] .fx-p i{border-radius:50% 50% 50% 0;background:radial-gradient(circle,#fff3b0,#ff9100 55%,#ff3d00);box-shadow:0 0 6px 1px #ff7a00;transform-origin:center}
-[data-frame=water] .fx-p i{border-radius:50%;border:1.5px solid rgba(190,245,255,.85);background:rgba(120,220,255,.14);--o:.8;--t:6s}
-[data-frame=shadow] .fx-p i{border-radius:50%;background:radial-gradient(circle,rgba(138,61,255,.85),rgba(20,0,43,0) 70%);width:calc(var(--s,5px)*2.4);height:calc(var(--s,5px)*2.4);--o:.7;--t:6s}
-
-/* cair (terra, gelo) */
-[data-frame=earth] .fx-p i,[data-frame=ice] .fx-p i{top:-10px;animation-name:fx-fall}
-@keyframes fx-fall{
-  0%{transform:translate(0,0) rotate(0);opacity:0}
-  10%{opacity:var(--o,.9)}
-  100%{transform:translate(var(--dx,-16px),170px) rotate(300deg);opacity:0}
-}
-[data-frame=earth] .fx-p i{border-radius:60% 0 60% 0;background:linear-gradient(135deg,#6fae3b,#3d7a24);--t:7s}
-[data-frame=ice] .fx-p i{border-radius:50%;background:#fff;box-shadow:0 0 6px 2px rgba(150,220,255,.8);--t:7s}
-
-/* correr de lado (vento) */
-[data-frame=wind] .fx-p i{left:-30px;top:var(--y,50%);width:calc(var(--s,5px)*7);height:1.5px;border-radius:2px;background:linear-gradient(90deg,transparent,rgba(255,255,255,.9),transparent);animation-name:fx-gust;--t:2.6s}
-@keyframes fx-gust{
-  0%{transform:translateX(0);opacity:0}
-  15%{opacity:.9}
-  100%{transform:translateX(480px);opacity:0}
-}
-
-/* faísca (raio) */
-[data-frame=lightning] .fx-p i{top:var(--y,50%);width:2px;height:calc(var(--s,5px)*3);background:linear-gradient(#fff,var(--f1));box-shadow:0 0 8px 2px var(--f1);transform:rotate(var(--r,20deg));animation-name:fx-spark;--t:3.2s}
-@keyframes fx-spark{0%,88%,100%{opacity:0}90%{opacity:1}93%{opacity:.1}96%{opacity:.9}}
 
 /* ---------- estilos de cartão ---------- */
 .fx-frame[data-cs=glass]{
@@ -144,7 +119,7 @@
   /* mobile.css tira borda e fundo da janela; aqui devolvemos quando há borda */
   #pview.modal .modal-card.pv-win.fx-frame[data-frame]:not([data-frame="none"]){
     border:3px solid transparent;
-    background:var(--fill) padding-box,conic-gradient(from var(--ang),var(--f1),var(--f2),var(--f3),var(--f2),var(--f1)) border-box;
+    background:var(--fill) padding-box,var(--conic,conic-gradient(from var(--ang),var(--f1),var(--f2),var(--f3),var(--f2),var(--f1))) border-box;
   }
   #pview.modal .modal-card.pv-win.fx-frame[data-frame="none"]{background:var(--fill)}
 }
@@ -163,5 +138,4 @@
 
 @media (prefers-reduced-motion:reduce){
   .fx-frame[data-frame]{animation:none!important}
-  .fx-p{display:none}
 }
