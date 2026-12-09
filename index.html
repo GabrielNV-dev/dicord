@@ -21,6 +21,7 @@
 <link rel="stylesheet" href="css/profile.css">
 <link rel="stylesheet" href="css/badges.css">
 <link rel="stylesheet" href="css/profile-view.css">
+<link rel="stylesheet" href="css/frames.css">
 <link rel="stylesheet" href="css/gifs.css">
 <link rel="stylesheet" href="css/mobile.css">
 <!-- aplica o tema salvo antes da página aparecer (evita piscar) -->
@@ -326,6 +327,13 @@
           <label>Cor de destaque</label>
           <div class="swatches" id="pf-accents" role="radiogroup" aria-label="Cor de destaque"></div>
         </fieldset>
+        <fieldset><legend>Borda do perfil</legend>
+          <div class="opt-grid" id="pf-frames" role="radiogroup" aria-label="Borda do perfil"></div>
+          <small class="hint">Aparece em volta do seu cartão e da sua janela de perfil.</small>
+        </fieldset>
+        <fieldset><legend>Estilo do cartão</legend>
+          <div class="opt-grid" id="pf-cstyles" role="radiogroup" aria-label="Estilo do cartão"></div>
+        </fieldset>
         <fieldset><legend>Sobre você</legend>
           <label for="pf-status">Status</label>
           <select id="pf-status"><option value="online">Disponível</option><option value="idle">Ausente</option><option value="dnd">Não perturbe</option><option value="invisible">Invisível</option></select>
@@ -389,7 +397,7 @@
 <div id="pview" class="modal hidden" role="dialog" aria-modal="true" aria-label="Perfil">
   <div class="modal-card pv-win">
     <button class="icon pv-close" type="button" data-close aria-label="Fechar"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 6 6 18M6 6l12 12"/></svg></button>
-    <div class="pv-side">
+    <div class="pv-frame" id="pv-frame"><div class="pv-side">
       <div class="pv-banner" id="pv-banner"></div>
       <div class="pv-id">
         <span class="pv-avwrap"><span class="avatar" id="pv-av"></span><i class="dot" id="pv-dot"></i></span>
@@ -399,7 +407,7 @@
         <div id="pv-info"></div>
         <section class="pv-sec" id="pv-note-sec"><h4>Nota (visível apenas para você)</h4><textarea id="pv-note" maxlength="256" aria-label="Nota sobre esta pessoa"></textarea></section>
       </div>
-    </div>
+    </div></div>
     <div class="pv-main">
       <div class="pv-tabs" id="pv-tabs" role="tablist"></div>
       <div class="pv-body" id="pv-body"></div>

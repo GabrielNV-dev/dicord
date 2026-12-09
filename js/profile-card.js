@@ -13,6 +13,46 @@ export const colorOr = (c, fallback) => HEX.test(c || "") ? c : fallback;
 export const bannerOf = c => colorOr(c, BANNER_COLORS[0]);
 export const accentOf = c => colorOr(c, "#8b6cff");
 
+/* ---------- bordas elementais e estilos de cartão ---------- */
+export const FRAMES = [
+  { id: "none", name: "Sem borda" }, { id: "fire", name: "🔥 Fogo" }, { id: "water", name: "💧 Água" },
+  { id: "wind", name: "🌪️ Vento" }, { id: "earth", name: "🌿 Terra" }, { id: "lightning", name: "⚡ Raio" },
+  { id: "ice", name: "❄️ Gelo" }, { id: "shadow", name: "🌑 Sombra" }, { id: "aura", name: "✨ Aura" }
+];
+export const CSTYLES = [
+  { id: "default", name: "Padrão" }, { id: "glass", name: "Vidro" }, { id: "neon", name: "Neon" },
+  { id: "gradient", name: "Degradê" }, { id: "terminal", name: "Terminal" }, { id: "royal", name: "Real" }
+];
+export const frameOf = v => FRAMES.some(f => f.id === v) ? v : "none";
+export const cstyleOf = v => CSTYLES.some(c => c.id === v) ? v : "default";
+
+/** Aplica borda + estilo num elemento (cartão, janela, miniatura) e cria as partículas. */
+export function applyLook(node, { frame, cardStyle } = {}, { particles = 12 } = {}) {
+  const f = frameOf(frame), c = cstyleOf(cardStyle);
+  node.classList.add("fx-frame");
+  node.dataset.frame = f;
+  node.dataset.cs = c;
+  node.querySelector(":scope > .fx-p")?.remove();
+  if (f === "none") return node;
+  const layer = document.createElement("span");
+  layer.className = "fx-p";
+  layer.setAttribute("aria-hidden", "true");
+  for (let i = 0; i < particles; i++) {
+    const n = document.createElement("i");
+    const st = n.style;
+    st.setProperty("--x", Math.round(Math.random() * 96 + 2) + "%");
+    st.setProperty("--y", Math.round(Math.random() * 90 + 5) + "%");
+    st.setProperty("--s", (3 + Math.random() * 4).toFixed(1) + "px");
+    st.setProperty("--d", (-Math.random() * 6).toFixed(2) + "s");
+    st.setProperty("--t", (3 + Math.random() * 4).toFixed(2) + "s");
+    st.setProperty("--dx", Math.round(Math.random() * 40 - 20) + "px");
+    st.setProperty("--r", Math.round(Math.random() * 50 - 25) + "deg");
+    layer.append(n);
+  }
+  node.append(layer);
+  return node;
+}
+
 const el = (tag, cls, text) => { const n = document.createElement(tag); if (cls) n.className = cls; if (text !== undefined) n.textContent = text; return n; };
 
 /* ---------- banner em imagem (lido sob demanda) ---------- */
@@ -55,6 +95,7 @@ export function renderCard(card, p) {
   card.className = "pcard" + (p.flat ? " flat" : "");
   card.style.setProperty("--acc", accentOf(u.accent));
   card.replaceChildren();
+  delete card.dataset.frame;
 
   const banner = el("div", "pcard-banner");
   paintBanner(banner, u, p.bannerImg);
@@ -103,6 +144,7 @@ export function renderCard(card, p) {
   all.onclick = e => { e.stopPropagation(); openBadges({ uid: p.uid, name: p.name, user: u, since }); };
   body.append(all);
   card.append(banner, body);
+  applyLook(card, u);
 
   // insígnias: usa o que já sabemos (o meu) ou busca
   const paint = d => {

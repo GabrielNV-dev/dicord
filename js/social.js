@@ -6,7 +6,7 @@ import { $, avatar, toast, hhmm, dayLabel, openModal, closeModal } from "./utils
 import { state } from "./state.js";
 import { prefs } from "./notify.js";
 import { squarePhoto, bannerImage } from "./media.js";
-import { BANNER_COLORS, bannerOf, accentOf, renderCard, bannerImgOf, rememberBanner, normalizeLink, medal, openBadges } from "./profile-card.js";
+import { BANNER_COLORS, bannerOf, accentOf, renderCard, bannerImgOf, rememberBanner, normalizeLink, medal, openBadges, FRAMES, CSTYLES, frameOf, cstyleOf, applyLook } from "./profile-card.js";
 import { evaluate, badgeById } from "./badges.js";
 import { ctxOf } from "./stats.js";
 import { soundPrefs, sfx, startLoop, stopLoop, isLooping } from "./sound.js";
@@ -17,7 +17,7 @@ const ACCENTS = ["#8b6cff", "#5865f2", "#3ee6a8", "#f2b66d", "#ff5d73", "#e59bd6
 export const dotKind = s => s === "invisible" ? "off" : (s || "online");
 let timer = null, unsubMe = null;
 // rascunho do editor: img = imagem/GIF do banner ("" = sem imagem); imgChanged = precisa gravar
-let draft = { photo: "", banner: "#5865f2", accent: "#8b6cff", img: "", imgChanged: false, showcase: [] };
+let draft = { photo: "", banner: "#5865f2", accent: "#8b6cff", img: "", imgChanged: false, showcase: [], frame: "none", cardStyle: "default" };
 let refreshSwatches = [];
 
 const mine = () => doc(db, "users", state.me.uid);
@@ -73,7 +73,7 @@ const val = id => $(id).value.trim();
 function draftUser() {
   return { photo: draft.photo, banner: draft.banner, accent: draft.accent, about: val("pf-about"), statusText: val("pf-text"),
     pronouns: val("pf-pron"), location: val("pf-loc"), link: normalizeLink(val("pf-link")), interests: val("pf-int"),
-    showcase: draft.showcase, hasBannerImg: !!draft.img };
+    showcase: draft.showcase, hasBannerImg: !!draft.img, frame: draft.frame, cardStyle: draft.cardStyle };
 }
 function paintPreview() {
   const me = state.me, status = $("pf-status").value, u = draftUser();
@@ -82,7 +82,42 @@ function paintPreview() {
   $("pf-count").textContent = $("pf-about").value.length + "/190";
   $("pf-bn-clear").classList.toggle("hidden", !draft.img);
   refreshSwatches.forEach(f => f());
+  paintLookPickers();
   paintShowcasePicker();
+}
+
+// escolha da borda e do estilo do cartão (cada botão já mostra o efeito)
+function paintLookPickers() {
+  const make = (box, list, key, demo) => {
+    if (!box.children.length) {
+      for (const o of list) {
+        const b = document.createElement("button");
+        b.type = "button"; b.className = "opt-tile"; b.dataset.id = o.id;
+        b.setAttribute("role", "radio"); b.setAttribute("aria-label", o.name);
+        b.append(demo(o), Object.assign(document.createElement("span"), { textContent: o.name }));
+        b.onclick = () => { draft[key] = o.id; paintPreview(); };
+        box.append(b);
+      }
+    }
+    for (const b of box.children) b.setAttribute("aria-checked", String(b.dataset.id === draft[key]));
+  };
+  make($("pf-frames"), FRAMES, "frame", o => {
+    const d = document.createElement("span");
+    d.className = "opt-demo" + (o.id === "none" ? " none" : "");
+    if (o.id === "none") d.textContent = "∅";
+    else applyLook(d, { frame: o.id }, { particles: 4 });
+    return d;
+  });
+  make($("pf-cstyles"), CSTYLES, "cardStyle", o => {
+    const d = document.createElement("span");
+    d.className = "opt-demo cs";
+    d.style.setProperty("--acc", draft.accent);
+    d.append(document.createElement("i"), document.createElement("i"));
+    applyLook(d, { cardStyle: o.id }, { particles: 0 });
+    return d;
+  });
+  // a cor de destaque muda o visual das miniaturas de estilo
+  for (const d of $("pf-cstyles").querySelectorAll(".opt-demo")) d.style.setProperty("--acc", draft.accent);
 }
 
 // bolinhas de cor + seletor livre
@@ -136,6 +171,7 @@ export function startSocial() {
     if (!d || !state.me) return;
     Object.assign(state.me, {
       photo: d.photo || "", about: d.about || "", banner: bannerOf(d.banner), accent: accentOf(d.accent), statusText: d.statusText || "",
+      frame: frameOf(d.frame), cardStyle: cstyleOf(d.cardStyle),
       pronouns: d.pronouns || "", location: d.location || "", link: d.link || "", interests: d.interests || "",
       showcase: Array.isArray(d.showcase) ? d.showcase.filter(id => badgeById(id)).slice(0, 3) : [],
       hasBannerImg: !!d.hasBannerImg, bannerAt: d.bannerAt || 0,
@@ -178,7 +214,8 @@ export function initSocial() {
   $("mp-edit").onclick = async () => {
     closePop();
     const me = state.me;
-    draft = { photo: me.photo || "", banner: bannerOf(me.banner), accent: accentOf(me.accent), img: "", imgChanged: false, showcase: [...(me.showcase || [])] };
+    draft = { photo: me.photo || "", banner: bannerOf(me.banner), accent: accentOf(me.accent), img: "", imgChanged: false, showcase: [...(me.showcase || [])],
+      frame: frameOf(me.frame), cardStyle: cstyleOf(me.cardStyle) };
     $("pf-about").value = me.about || "";
     $("pf-text").value = me.statusText || "";
     $("pf-pron").value = me.pronouns || "";
@@ -226,6 +263,7 @@ export function initSocial() {
       const status = $("pf-status").value, me = state.me;
       const data = {
         photo: draft.photo, banner: draft.banner, accent: draft.accent,
+        frame: frameOf(draft.frame), cardStyle: cstyleOf(draft.cardStyle),
         about: val("pf-about").slice(0, 190), statusText: val("pf-text").slice(0, 60),
         pronouns: val("pf-pron").slice(0, 20), location: val("pf-loc").slice(0, 30),
         link: normalizeLink(val("pf-link")), interests: val("pf-int").slice(0, 120),

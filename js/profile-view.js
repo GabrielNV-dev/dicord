@@ -5,7 +5,7 @@ import { doc, getDoc, setDoc, deleteDoc, serverTimestamp }
   from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
 import { $, avatar, safeImage, openModal, closeModal, toast, btn, confirmTap, empty } from "./utils.js";
 import { state } from "./state.js";
-import { accentOf, paintBanner, bannerImgOf, medal, openBadges, safeLink } from "./profile-card.js";
+import { accentOf, paintBanner, bannerImgOf, medal, openBadges, safeLink, applyLook } from "./profile-card.js";
 import { evaluate, bestOf, badgeById } from "./badges.js";
 import { loadStats, ctxOf } from "./stats.js";
 import { friendList, friendInfo, requestWith, sendRequest, acceptRequest, renderLists } from "./friends.js";
@@ -54,6 +54,9 @@ function paintAll() {
 function paintHead() {
   const p = cur, u = p.user;
   $("pview").style.setProperty("--acc", accentOf(u.accent));
+  const wrap = $("pv-frame");
+  wrap.style.setProperty("--acc", accentOf(u.accent));
+  applyLook(wrap, u, { particles: 18 });
 
   const banner = $("pv-banner");
   paintBanner(banner, u);
