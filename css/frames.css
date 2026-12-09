@@ -105,14 +105,14 @@
 .fx-frame[data-cs=terminal]{
   --fill:repeating-linear-gradient(0deg,rgba(60,255,120,.045) 0 1px,transparent 1px 3px),linear-gradient(#03100a,#03100a);
   font-family:ui-monospace,"Cascadia Code",Consolas,monospace;
-  --text:#b8ffd0;--muted:#4fbf7d;--line:#0f3a22;--bg:#020b06;
+  --text:#b8ffd0;--muted:#4fbf7d;--line:#0f3a22;--bg:#020b06;--panel:#06170e;--hover:#0c2a19;
   color:#b8ffd0;
 }
 .fx-frame[data-cs=terminal] :is(.pcard-name,.pv-name){font-family:inherit;color:#5dff9a;text-shadow:0 0 10px rgba(93,255,154,.6)}
 .fx-frame[data-cs=terminal] :is(.pcard-sec h4,.pv-sec h4)::before{content:"> "}
 .fx-frame[data-cs=royal]{
   --fill:linear-gradient(150deg,#2a1d05 0%,#120d03 60%),linear-gradient(#000,#000);
-  --text:#fff1cf;--muted:#c9a45c;--line:#4a3510;
+  --text:#fff1cf;--muted:#c9a45c;--line:#4a3510;--bg:#0f0a02;--panel:#1a1204;--hover:#2a1d07;
   color:#fff1cf;
 }
 .fx-frame[data-cs=royal] :is(.pcard-name,.pv-name){background:linear-gradient(90deg,#ffe08a,#f2b34a,#ffe08a);-webkit-background-clip:text;background-clip:text;color:transparent}
@@ -124,14 +124,29 @@
 .fx-frame:is([data-cs=glass],[data-cs=neon],[data-cs=gradient],[data-cs=terminal],[data-cs=royal]) .pcard-chip{background:rgba(0,0,0,.28)}
 .fx-frame:is([data-cs=terminal],[data-cs=royal]) .pv-badges{background:rgba(0,0,0,.35)}
 
-/* ---------- janela de perfil: moldura em volta do lado esquerdo ---------- */
-.pv-frame{display:flex;flex-direction:column;min-height:0;border-radius:16px;overflow:hidden}
+/* ---------- janela de perfil: a janela inteira leva a borda e o estilo ---------- */
+.modal-card.pv-win.fx-frame{--fill:linear-gradient(var(--bg),var(--bg))}
+.modal-card.pv-win.fx-frame[data-frame=none]{background:var(--fill)}
+.modal-card.pv-win.fx-frame[data-cs=glass]{--fill:linear-gradient(160deg,color-mix(in srgb,var(--acc) 28%,transparent),color-mix(in srgb,var(--bg) 60%,transparent) 55%),linear-gradient(var(--bg),var(--bg))}
+.modal-card.pv-win.fx-frame[data-cs=neon]{--fill:linear-gradient(#07050f,#07050f)}
+.modal-card.pv-win.fx-frame[data-cs=gradient]{--fill:linear-gradient(180deg,color-mix(in srgb,var(--acc) 34%,var(--bg)) 0%,var(--bg) 65%)}
+.pv-frame{display:flex;flex-direction:column;min-height:0;border-radius:16px;overflow:hidden;background:var(--panel)}
 .pv-frame > .pv-side{flex:1;min-height:0;background:transparent;border-radius:0}
-.pv-frame .pv-avwrap .avatar{border-color:var(--panel)}
-.pv-frame[data-cs=terminal] .pv-avwrap .avatar,.pv-frame[data-cs=royal] .pv-avwrap .avatar,.pv-frame[data-cs=neon] .pv-avwrap .avatar{border-color:var(--bg)}
-.pv-frame[data-frame]:not([data-frame="none"]) .pv-avwrap .avatar{outline:2px solid var(--f2);outline-offset:-2px}
+.pv-win[data-cs]:not([data-cs=default]) .pv-frame{background:rgba(0,0,0,.26);border:1px solid color-mix(in srgb,var(--acc) 30%,transparent)}
+.pv-win[data-cs]:not([data-cs=default]) .pv-act,
+.pv-win[data-cs]:not([data-cs=default]) button.pv-row:hover{background:rgba(0,0,0,.26)}
+.pv-win[data-cs]:not([data-cs=default]) .pv-avwrap .avatar,
+.pv-win[data-cs]:not([data-cs=default]) .pv-avwrap .dot{border-color:color-mix(in srgb,#000 26%,var(--bg))}
+.pv-win[data-frame]:not([data-frame="none"]) .pv-avwrap .avatar{outline:2px solid var(--f2);outline-offset:-2px}
+.pv-win[data-frame]:not([data-frame="none"]) button.pv-tab.on{border-bottom-color:var(--f2)}
 @media (max-width:760px){
   .pv-frame{flex:none}
+  /* mobile.css tira borda e fundo da janela; aqui devolvemos quando há borda */
+  #pview.modal .modal-card.pv-win.fx-frame[data-frame]:not([data-frame="none"]){
+    border:3px solid transparent;
+    background:var(--fill) padding-box,conic-gradient(from var(--ang),var(--f1),var(--f2),var(--f3),var(--f2),var(--f1)) border-box;
+  }
+  #pview.modal .modal-card.pv-win.fx-frame[data-frame="none"]{background:var(--fill)}
 }
 
 /* ---------- escolha no editor ---------- */
