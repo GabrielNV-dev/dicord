@@ -8,7 +8,7 @@ import { toast } from "./utils.js";
 import { sfx } from "./sound.js";
 import { callInfo } from "./call.js";
 import { roomInfo } from "./groupcall.js";
-import { GAME_IDS, evaluate, unlockedIds } from "./badges.js";
+import { GAME_IDS, evaluate, unlockedIds, seenUpdate } from "./badges.js";
 
 // limite por gravação (as regras recusam mais que isso)
 const CAP = { msgs: 300, callMin: 60, calls: 10, sounds: 5, night: 1, days: 1 };
@@ -33,7 +33,11 @@ export async function flush() {
   for (const k of keys) { sent[k] = Math.min(pending[k], CAP[k]); data[k] = increment(sent[k]); }
   keys.forEach(k => { pending[k] -= sent[k]; });
   try { await setDoc(mineRef(), data, { merge: true }); }
-  catch (e) { console.warn("Estatísticas:", e); keys.forEach(k => { pending[k] += sent[k]; }); }
+  catch (e) {
+    console.warn("Estatísticas:", e);
+    // recusada pelas regras do Firestore: tentar de novo a cada minuto só faz o contador "piscar" na tela
+    if (e?.code !== "permission-denied") keys.forEach(k => { pending[k] += sent[k]; });
+  }
 }
 
 /** Registra o resultado de uma partida (uma vez por partida, mesmo recarregando a página). */
@@ -83,14 +87,16 @@ export function checkUnlocks() {
   const me = state.me;
   // só confere quando perfil, contadores e rating já chegaram (senão avisaria "insígnia nova" à toa)
   if (!me || !me.profileLoaded || me.stats === undefined || me.rating === undefined) return;
+  // leitura do cache ou gravação ainda não confirmada pelo servidor: os números podem mudar logo depois, então não avisa agora
+  if (me.statsPending || me.statsFromCache) return;
   const c = ctxOf(me, me.since, { s: me.stats, rating: me.rating });
   const ids = unlockedIds(c);
   let prev = null;
   try { prev = JSON.parse(localStorage.getItem(seenKey()) || "null"); } catch (e) { /* ignora */ }
-  try { localStorage.setItem(seenKey(), JSON.stringify(ids)); } catch (e) { /* ignora */ }
+  const { next, fresh: freshIds } = seenUpdate(prev, ids);      // primeira vez neste aparelho: não enche a tela de avisos
+  try { localStorage.setItem(seenKey(), JSON.stringify(next)); } catch (e) { /* ignora */ }
   document.dispatchEvent(new Event("badgeschange"));
-  if (!prev) return;     // primeira vez neste aparelho: não enche a tela de avisos
-  const fresh = evaluate(c).filter(x => x.done && !prev.includes(x.b.id));
+  const fresh = evaluate(c).filter(x => x.done && freshIds.includes(x.b.id));
   fresh.forEach((x, i) => setTimeout(() => { toast(`${x.b.icon} Nova insígnia: ${x.b.name}`, 5000); if (!i) sfx("success"); }, i * 900));
 }
 
@@ -126,9 +132,11 @@ export function initStats() {
 
 export function startStats() {
   seenDay = false; acc = 0; wasInCall = false;
-  unsub = onSnapshot(mineRef(), snap => {
+  unsub = onSnapshot(mineRef(), { includeMetadataChanges: true }, snap => {
     if (!state.me) return;
     state.me.stats = snap.data() || {};
+    state.me.statsPending = snap.metadata.hasPendingWrites;
+    state.me.statsFromCache = snap.metadata.fromCache;
     cache.delete(state.me.uid);
     dailyCheck(state.me.stats);
     checkUnlocks();

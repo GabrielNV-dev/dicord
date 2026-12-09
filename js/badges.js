@@ -108,3 +108,15 @@ export function bestOf(list, max = 3) {
     .sort((a, b) => TIER_ORDER.indexOf(b.b.tier) - TIER_ORDER.indexOf(a.b.tier))
     .slice(0, max);
 }
+
+/** Insígnias já avisadas neste aparelho.
+ *  A lista só CRESCE: se os contadores oscilarem por um instante (leitura do cache sem dados, gravação que volta
+ *  atrás), uma insígnia que já foi avisada não é avisada de novo. `prev` = lista guardada (null = primeira vez
+ *  neste aparelho, quando não se avisa nada). Devolve { next: lista a guardar, fresh: ids a avisar agora }. */
+export function seenUpdate(prev, ids) {
+  const known = Array.isArray(prev) ? prev : null;
+  return {
+    next: [...new Set([...(known || []), ...ids])],
+    fresh: known ? ids.filter(id => !known.includes(id)) : []
+  };
+}
