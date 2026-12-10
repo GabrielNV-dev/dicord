@@ -30,3 +30,11 @@
 .bd-prog{height:6px;border-radius:99px;background:var(--panel2);margin:8px 0 3px;overflow:hidden}
 .bd-prog i{display:block;height:100%;border-radius:inherit;background:var(--accent)}
 .bd-tx .bd-ok{color:var(--success);font-weight:700}
+
+/* insígnia exclusiva DONO */
+.medal.dono{animation:medal-dono 2.6s ease-in-out infinite;background:radial-gradient(circle at 32% 28%,#ffd36e 0,#ff4d6d 55%,#8a1238 100%)}
+@keyframes medal-dono{50%{box-shadow:0 0 0 2px #ffd36e,0 0 18px #ff4d6d}}
+.bd-tier.dono{background:linear-gradient(90deg,#ffd36e,#ff4d6d);color:#1a0710}
+.owner-tag{display:inline-block;vertical-align:middle;padding:1px 7px;border-radius:6px;font-size:10px;font-weight:900;letter-spacing:.08em;line-height:1.5;
+  color:#1a0710;background:linear-gradient(90deg,#ffd36e,#ff4d6d);-webkit-text-fill-color:#1a0710;text-shadow:none;box-shadow:0 0 10px color-mix(in srgb,#ff4d6d 45%,transparent)}
+@media (prefers-reduced-motion:reduce){.medal.dono{animation:none}}

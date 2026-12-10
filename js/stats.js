@@ -76,7 +76,8 @@ async function loadRating() {
 }
 
 /** Dados para calcular as insígnias de alguém. */
-export const ctxOf = (user, since, extra) => ({
+export const ctxOf = (user, since, extra, uid) => ({
+  uid: uid || user?.uid || null,
   ageDays: since ? Math.max(0, (Date.now() - since.getTime()) / 864e5) : 0,
   s: extra?.s || {}, rating: extra?.rating || 0, user: user || {}
 });
@@ -89,7 +90,7 @@ export function checkUnlocks() {
   if (!me || !me.profileLoaded || me.stats === undefined || me.rating === undefined) return;
   // leitura do cache ou gravação ainda não confirmada pelo servidor: os números podem mudar logo depois, então não avisa agora
   if (me.statsPending || me.statsFromCache) return;
-  const c = ctxOf(me, me.since, { s: me.stats, rating: me.rating });
+  const c = ctxOf(me, me.since, { s: me.stats, rating: me.rating }, me.uid);
   const ids = unlockedIds(c);
   let prev = null;
   try { prev = JSON.parse(localStorage.getItem(seenKey()) || "null"); } catch (e) { /* ignora */ }

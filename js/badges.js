@@ -12,15 +12,21 @@
    c = { ageDays, s (stats), rating, user, unlocked (nº das outras) }
    ========================================================== */
 
+// Dono do Papo: só esta conta tem a insígnia DONO (o id da conta não muda e ninguém consegue imitar)
+export const OWNER_UID = "AZg9QdXcl5NbyOxF0m30jmo5OyJ2";
+export const isOwner = uid => uid === OWNER_UID;
+
 export const TIERS = {
   bronze:   { name: "Bronze",   color: "#cd7f32" },
   prata:    { name: "Prata",    color: "#b8c4d6" },
   ouro:     { name: "Ouro",     color: "#f5c542" },
-  diamante: { name: "Diamante", color: "#6fd8ff" }
+  diamante: { name: "Diamante", color: "#6fd8ff" },
+  dono:     { name: "Exclusiva", color: "#ff4d6d" }
 };
-export const TIER_ORDER = ["bronze", "prata", "ouro", "diamante"];
+export const TIER_ORDER = ["bronze", "prata", "ouro", "diamante", "dono"];
 
 export const CATS = [
+  { id: "especial", name: "Especiais" },
   { id: "tempo",   name: "Tempo de casa" },
   { id: "conversa", name: "Conversa" },
   { id: "voz",     name: "Voz" },
@@ -40,6 +46,10 @@ const stat = (id, cat, name, icon, tier, key, goal, desc, unit = "") => ({ id, c
 const win = (id, name, icon, tier, game, goal, desc) => ({ id, cat: "jogos", name, icon, tier, desc, check: c => ({ cur: n(c.s, "w_" + game), goal }), unit: "vitórias" });
 
 export const BADGES = [
+  // ----- exclusivas (only: só aparecem para quem tem) -----
+  { id: "dono", cat: "especial", name: "DONO", icon: "👑", tier: "dono", only: true, unit: "",
+    desc: "Criador do Papo. Só existe uma.", check: c => ({ cur: isOwner(c.uid) ? 1 : 0, goal: 1 }) },
+
   // ----- tempo de casa -----
   age("calouro",  "Calouro",         "🌱", "bronze",   7,   "Faz uma semana que você está no Papo."),
   age("veterano", "Veterano",        "🎖️", "prata",    60,  "Dois meses de casa. Já viu muita coisa por aqui."),
@@ -96,7 +106,8 @@ export function evaluate(c) {
   const out = BADGES.filter(b => !b.meta).map(b => ({ b, ...clamp(b.check(c)) }));
   c = { ...c, unlocked: out.filter(x => x.done).length };
   for (const b of BADGES.filter(b => b.meta)) out.push({ b, ...clamp(b.check(c)) });
-  return BADGES.map(b => out.find(x => x.b === b));
+  // exclusivas: quem não tem nem vê (não aparecem como "bloqueadas")
+  return BADGES.map(b => out.find(x => x.b === b)).filter(x => !x.b.only || x.done);
 }
 function clamp({ cur, goal }) { return { cur: Math.min(cur, goal), goal, done: cur >= goal, pct: Math.max(0, Math.min(100, Math.round(cur / goal * 100))) }; }
 
@@ -107,6 +118,19 @@ export function bestOf(list, max = 3) {
   return list.filter(x => x.done)
     .sort((a, b) => TIER_ORDER.indexOf(b.b.tier) - TIER_ORDER.indexOf(a.b.tier))
     .slice(0, max);
+}
+
+/** A insígnia DONO sempre fica em primeiro nos destaques, mesmo que não tenha sido escolhida. */
+export function pinOwner(list, top, max = 3) {
+  const d = list.find(x => x.b.id === "dono" && x.done);
+  return d ? [d, ...top.filter(x => x !== d)].slice(0, max) : top;
+}
+
+/** Etiqueta "DONO" ao lado do nome. */
+export function ownerTag() {
+  const t = document.createElement("span");
+  t.className = "owner-tag"; t.textContent = "DONO"; t.title = "Criador do Papo";
+  return t;
 }
 
 /** Insígnias já avisadas neste aparelho.

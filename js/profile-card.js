@@ -4,7 +4,7 @@ import { db } from "./firebase.js";
 import { doc, getDoc } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
 import { $, avatar, safeImage, openModal } from "./utils.js";
 import { state } from "./state.js";
-import { CATS, TIERS, evaluate, bestOf, badgeById } from "./badges.js";
+import { CATS, TIERS, evaluate, bestOf, badgeById, pinOwner, isOwner, ownerTag } from "./badges.js";
 import { loadStats, ctxOf } from "./stats.js";
 import { mountFx, FX_FRAMES } from "./frames-fx.js";
 import { applyTextStyle } from "./profile-style.js";
@@ -137,6 +137,7 @@ export function renderCard(card, p) {
   wrap.append(av, dot);
 
   const name = el("b", "pcard-name", p.name);
+  if (isOwner(p.uid)) name.append(" ", ownerTag());
   if (u.pronouns) name.append(" ", el("small", "pcard-pron", u.pronouns));
   const sub = el("span", "pcard-sub", p.sub || "");
   const badgeRow = el("div", "pcard-badges");
@@ -178,10 +179,10 @@ export function renderCard(card, p) {
   // insígnias: usa o que já sabemos (o meu) ou busca
   const paint = d => {
     if (!card.isConnected) return;
-    const list = evaluate(ctxOf(u, since, d));
+    const list = evaluate(ctxOf(u, since, d, p.uid));
     const chosen = (u.showcase || []).map(badgeById).filter(Boolean).map(b => list.find(x => x.b === b)).filter(x => x?.done);
     const show = (p.showcaseOverride ? p.showcaseOverride.map(badgeById).filter(Boolean).map(b => list.find(x => x.b === b)).filter(x => x?.done) : chosen);
-    const top = (show.length ? show : bestOf(list)).slice(0, 3);
+    const top = pinOwner(list, (show.length ? show : bestOf(list)).slice(0, 3));
     badgeRow.replaceChildren(...top.map(x => medal(x.b)));
     badgeRow.classList.toggle("hidden", !top.length);
     all.textContent = `Ver todas as insígnias (${list.filter(x => x.done).length}/${list.length})`;
@@ -218,7 +219,7 @@ export function paintBadges() {
   if (!badgeCtx) return;
   const { uid, name, user, since, data } = badgeCtx;
   const mine = uid === state.me?.uid;
-  const list = evaluate(ctxOf(user, since, data || (mine ? { s: state.me.stats, rating: state.me.rating } : null)));
+  const list = evaluate(ctxOf(user, since, data || (mine ? { s: state.me.stats, rating: state.me.rating } : null), uid));
   const done = list.filter(x => x.done).length;
   $("bd-title").textContent = mine ? "Minhas insígnias" : `Insígnias de ${name}`;
   $("bd-count").textContent = `${done} de ${list.length} desbloqueadas`;
@@ -226,7 +227,7 @@ export function paintBadges() {
 
   const tabs = $("bd-tabs");
   tabs.replaceChildren();
-  for (const c of [{ id: "all", name: "Todas" }, ...CATS]) {
+  for (const c of [{ id: "all", name: "Todas" }, ...CATS.filter(c => list.some(x => x.b.cat === c.id))]) {
     const b = el("button", "bd-tab" + (badgeCat === c.id ? " on" : ""), c.name);
     b.type = "button";
     b.onclick = () => { badgeCat = c.id; paintBadges(); };

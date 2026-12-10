@@ -241,7 +241,7 @@ function swatches(box, colors, get, set, label) {
 // escolha das (até 3) insígnias em destaque
 function paintShowcasePicker() {
   const me = state.me, box = $("pf-showcase");
-  const list = evaluate(ctxOf(me, me.since, { s: me.stats, rating: me.rating })).filter(x => x.done);
+  const list = evaluate(ctxOf(me, me.since, { s: me.stats, rating: me.rating }, me.uid)).filter(x => x.done);
   box.replaceChildren();
   if (!list.length) { const p = document.createElement("small"); p.className = "hint"; p.textContent = "Converse, jogue e participe para desbloquear insígnias."; box.append(p); return; }
   for (const x of list) {

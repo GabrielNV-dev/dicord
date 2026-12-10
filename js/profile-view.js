@@ -6,7 +6,7 @@ import { doc, getDoc, setDoc, deleteDoc, serverTimestamp }
 import { $, avatar, safeImage, openModal, closeModal, toast, btn, confirmTap, empty } from "./utils.js";
 import { state } from "./state.js";
 import { accentOf, paintBanner, bannerImgOf, avatarGifOf, paintAvatarGif, medal, openBadges, safeLink, applyLook } from "./profile-card.js";
-import { evaluate, bestOf, badgeById } from "./badges.js";
+import { evaluate, bestOf, badgeById, pinOwner, isOwner, ownerTag } from "./badges.js";
 import { loadStats, ctxOf } from "./stats.js";
 import { friendList, friendInfo, requestWith, sendRequest, acceptRequest, renderLists } from "./friends.js";
 import { presenceKind, presenceText, dotKind } from "./social.js";
@@ -67,6 +67,7 @@ function paintHead() {
   avatarGifOf(p.uid, u).then(img => { if (cur === p && img) paintAvatarGif($("pv-av"), img); });
   paintDot();
   $("pv-name").textContent = p.name;
+  if (isOwner(p.uid)) $("pv-name").append(" ", ownerTag());
   $("pv-user").textContent = u.usernameLower || p.name.toLowerCase();
   $("pv-pron").textContent = u.pronouns || "";
 
@@ -76,9 +77,9 @@ function paintHead() {
   const stats = isMe() && state.me.stats ? Promise.resolve({ s: state.me.stats, rating: state.me.rating }) : loadStats(p.uid);
   stats.then(d => {
     if (cur !== p) return;
-    const list = evaluate(ctxOf(u, since, d));
+    const list = evaluate(ctxOf(u, since, d, p.uid));
     const chosen = (u.showcase || []).map(badgeById).map(b => list.find(x => x.b === b)).filter(x => x?.done);
-    const top = (chosen.length ? chosen : bestOf(list)).slice(0, 3);
+    const top = pinOwner(list, (chosen.length ? chosen : bestOf(list)).slice(0, 3));
     box.replaceChildren(...top.map(x => medal(x.b, { size: "sm" })));
     box.classList.toggle("hidden", !top.length);
     box.onclick = () => openBadges({ uid: p.uid, name: p.name, user: u, since });
