@@ -29,4 +29,4 @@ input:focus-visible,button:focus-visible{outline:2px solid var(--accent);outline
 .modal-head{display:flex;align-items:center;justify-content:space-between;margin-bottom:14px}
 .modal-head h2{margin:0;font-size:20px}
 
-@media(prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
+@media(prefers-reduced-motion:reduce){html:not([data-motion=on]) *{transition:none!important;animation:none!important}}

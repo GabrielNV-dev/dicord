@@ -1,4 +1,5 @@
 import { $, openModal, closeModal } from "./utils.js";
+import { systemReduced, forced, setForced } from "./motion.js";
 
 const KEY = "papo-theme";
 const THEMES = [
@@ -42,6 +43,17 @@ export function initTheme() {
     list.append(b);
   });
   applyTheme(saved() || "aurora");
+
+  // animações: o sistema pode pedir "reduzir movimento"; aqui a pessoa pode escolher ver mesmo assim
+  const paintMotion = () => {
+    $("st-motion").checked = forced();
+    $("st-motion-hint").textContent = systemReduced()
+      ? (forced() ? "Seu sistema pede menos movimento, mas as animações do Papo estão ligadas por você." : "Seu sistema/navegador está com \"reduzir movimento\" ligado, por isso nada se mexe.")
+      : "Seu sistema não pede para reduzir o movimento: as animações já aparecem.";
+  };
+  $("st-motion").onchange = e => { setForced(e.target.checked); paintMotion(); };
+  document.addEventListener("motionchange", paintMotion);
+  paintMotion();
 
   const modal = $("settings");
   const open = () => { openModal("settings"); $("st-close").focus(); };

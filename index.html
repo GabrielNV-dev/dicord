@@ -312,6 +312,9 @@
     </div>
     <h3>Aparência</h3>
     <div class="themes" id="themes" role="radiogroup" aria-label="Tema"></div>
+    <h3>Animações</h3>
+    <label class="check"><input type="checkbox" id="st-motion"> Mostrar animações mesmo com "reduzir movimento" ligado no sistema</label>
+    <small class="hint" id="st-motion-hint"></small>
     <h3>Sons</h3>
     <label class="check"><input type="checkbox" id="st-effects"> Sons de ações, mensagens e toque</label>
     <label class="check"><input type="checkbox" id="st-music"> Música de espera ao ligar</label>
@@ -371,6 +374,10 @@
           <div class="opt-grid" id="pf-bnanim" role="radiogroup" aria-label="Animação do banner"></div>
           <label>Partículas</label>
           <div class="opt-grid" id="pf-particles" role="radiogroup" aria-label="Partículas"></div>
+          <div class="pf-motion-warn hidden" id="pf-motion-warn">
+            <b>As animações estão desligadas neste aparelho.</b> O sistema ou o navegador está com "reduzir movimento" (ou modo de economia) ligado, então você não vê nada se mexendo.
+            <button type="button" class="link" id="pf-motion-on">Mostrar mesmo assim</button>
+          </div>
           <small class="hint">As animações aparecem no seu cartão e na janela do seu perfil, e param se a pessoa pedir "reduzir movimento" no sistema. "Deslizar" no banner só se vê com imagem ou GIF.</small>
         </fieldset>
         <fieldset><legend>Estilo do cartão</legend>

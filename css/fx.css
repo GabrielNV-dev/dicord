@@ -96,4 +96,4 @@ button.icon:hover svg{transform:scale(1.18) rotate(-8deg)}
 }
 @media(max-width:720px){
 }
-@media(prefers-reduced-motion:reduce){.aurora i,.logo,.word{animation:none!important}}
+@media(prefers-reduced-motion:reduce){html:not([data-motion=on]) :is(.aurora i,.logo,.word){animation:none!important}}

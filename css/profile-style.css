@@ -106,3 +106,5 @@
 .anim-demo .pcard-av{margin:0;display:block}
 .anim-demo.bn{display:block;background:linear-gradient(90deg,#f66,#66f,#3dd,#f66) center/300% 100%}
 .pf-replay{margin-top:8px}
+.pf-motion-warn{margin:8px 0;padding:10px 12px;border-radius:10px;background:color-mix(in srgb,#f2b66d 16%,var(--bg));border:1px solid color-mix(in srgb,#f2b66d 45%,transparent);font-size:13px;line-height:1.4}
+.pf-motion-warn .link{display:block;margin-top:6px}

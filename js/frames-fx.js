@@ -8,7 +8,7 @@ const TAU = Math.PI * 2;
 const rnd = (a, b) => a + Math.random() * (b - a);
 const pick = a => a[(Math.random() * a.length) | 0];
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
-const REDUCED = matchMedia("(prefers-reduced-motion: reduce)");
+import { reduced } from "./motion.js";
 
 /* ---------- cores e sprites ---------- */
 const hexRgb = h => { const n = parseInt((/^#[0-9a-f]{6}$/i.test(h) ? h : "#8b6cff").slice(1), 16); return [n >> 16, (n >> 8) & 255, n & 255]; };
@@ -592,7 +592,7 @@ const POST = {
 export const FX_FRAMES = Object.keys(SYSTEMS);
 
 export function mountFx(node, frame, { outside = false, accent = "#8b6cff" } = {}) {
-  if (!SYSTEMS[frame] || REDUCED.matches) return null;
+  if (!SYSTEMS[frame] || reduced()) return null;
   const canvas = document.createElement("canvas");
   const bleed = outside ? 70 : 0;
   Object.assign(canvas.style, outside

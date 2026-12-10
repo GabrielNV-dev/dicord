@@ -28,7 +28,7 @@ export const bnAnimOf = v => ok(BN_ANIMS, v);
 export const enterOf = v => ok(ENTERS, v);
 export const particlesOf = v => ok(PARTICLES, v);
 
-const REDUCED = matchMedia("(prefers-reduced-motion: reduce)");
+import { reduced } from "./motion.js";
 const TAU = Math.PI * 2;
 const rnd = (a, b) => a + Math.random() * (b - a);
 const hexRgb = h => { const n = parseInt((/^#[0-9a-f]{6}$/i.test(h) ? h : "#8b6cff").slice(1), 16); return [n >> 16, (n >> 8) & 255, n & 255]; };
@@ -48,7 +48,7 @@ const KINDS = {
 
 function startParticles(layer, kindId, accent) {
   const k = KINDS[kindId];
-  if (!k || REDUCED.matches) return;
+  if (!k || reduced()) return;
   const canvas = document.createElement("canvas");
   canvas.className = "pf-canvas";
   layer.append(canvas);

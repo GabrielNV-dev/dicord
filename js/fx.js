@@ -1,5 +1,5 @@
 // Efeitos: ondinha nos botões e chuva de emojis.
-const calm = () => matchMedia("(prefers-reduced-motion: reduce)").matches;
+import { reduced as calm } from "./motion.js";
 
 export function burst(emoji, x = innerWidth / 2, y = innerHeight * 0.7, n = 16) {
   if (calm()) return;

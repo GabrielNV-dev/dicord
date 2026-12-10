@@ -7,6 +7,7 @@ import { state } from "./state.js";
 import { prefs } from "./notify.js";
 import { avatarUpload, bannerImage } from "./media.js";
 import { FONTS, NAME_FX, fontOf, fxOf, nameColorOf, loadFont } from "./profile-style.js";
+import { systemReduced, forced, setForced } from "./motion.js";
 import { AV_ANIMS, BG_ANIMS, BN_ANIMS, ENTERS, PARTICLES, avAnimOf, bgAnimOf, bnAnimOf, enterOf, particlesOf, applyAnim, replayEnter } from "./profile-anim.js";
 import { BANNER_COLORS, bannerOf, accentOf, renderCard, bannerImgOf, rememberBanner, avatarGifOf, rememberAvatar, paintAvatarGif, normalizeLink, medal, openBadges, FRAMES, CSTYLES, frameOf, cstyleOf, applyLook } from "./profile-card.js";
 import { evaluate, badgeById } from "./badges.js";
@@ -96,6 +97,7 @@ function paintPreview() {
   paintAnimPickers();
   paintShowcasePicker();
   $("pf-gif-clear").classList.toggle("hidden", !draft.avatarGif);
+  $("pf-motion-warn").classList.toggle("hidden", !(systemReduced() && !forced()));
   $("pf-nc-clear").classList.toggle("hidden", !draft.nameColor);
 }
 
@@ -333,6 +335,7 @@ export function initSocial() {
   $("pf-pick").onclick = () => $("pf-file").click();
   $("pf-remove").onclick = () => { draft.photo = ""; if (draft.avatarGif || state.me.hasAvatarGif) { draft.avatarGif = ""; draft.avatarChanged = true; } paintPreview(); };
   $("pf-gif-clear").onclick = () => { draft.avatarGif = ""; draft.avatarChanged = true; paintPreview(); };
+  $("pf-motion-on").onclick = () => { setForced(true); toast("Animações ligadas. Reabra o cartão para ver as partículas.", 3500); paintPreview(); };
   $("pf-replay").onclick = () => replayEnter($("pf-preview"), draft.enter);
   $("pf-nc-clear").onclick = () => { draft.nameColor = ""; paintPreview(); };
   swatches($("pf-ncolors"), ACCENTS, () => draft.nameColor, c => { draft.nameColor = c; }, "Cor do nome");

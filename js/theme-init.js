@@ -2,6 +2,7 @@
 // antes da primeira pintura da página.
 try {
   document.documentElement.dataset.theme = localStorage.getItem("papo-theme") || "aurora";
+  if (localStorage.getItem("papo-motion") === "on") document.documentElement.dataset.motion = "on";
 } catch (e) { /* localStorage indisponível: fica no tema padrão */ }
 
 // se o Firebase não carregar, a tela de abertura não pode ficar presa

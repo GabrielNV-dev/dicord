@@ -137,5 +137,5 @@
 .opt-tile .fx-p i{--s:3px}
 
 @media (prefers-reduced-motion:reduce){
-  .fx-frame[data-frame]{animation:none!important}
+  html:not([data-motion=on]) .fx-frame[data-frame]{animation:none!important}
 }
