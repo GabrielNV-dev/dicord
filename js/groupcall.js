@@ -24,6 +24,7 @@ import { collection, doc, setDoc, updateDoc, deleteDoc, addDoc, getDocFromServer
   from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
 import { $, toast, avatar } from "./utils.js";
 import { state } from "./state.js";
+import { deleteAll } from "./cleanup.js";
 import { sfx, audioContext } from "./sound.js";
 import { setInCall } from "./social.js";
 import { friendInfo } from "./friends.js";
@@ -608,6 +609,9 @@ export async function leaveGroupCall() {
   if (!c.callId) return;
   try {
     await deleteDoc(peerRef(c, state.me.uid));
+    // limpeza: sinais que ninguém chegou a ler e, se fui o último, as atividades (jogos) da sala
+    await deleteAll(query(col(c, "signals"), where("to", "==", state.me.uid))).catch(() => {});
+    if (wasLast) await deleteAll(col(c, "activity")).catch(() => {});
     if (wasLast && c.useActive) {
       const cur = (await getDocFromServer(groupRef(c))).data();
       if (cur?.activeCall?.id === c.callId) await updateDoc(groupRef(c), { activeCall: null });

@@ -13,14 +13,18 @@
 import { micConstraints, trackMic } from "./audio.js";
 import { db } from "./firebase.js";
 import { getRtcConfig } from "./config.js";
-import { collection, doc, addDoc, setDoc, updateDoc, onSnapshot, query, where, serverTimestamp }
+import { collection, doc, addDoc, setDoc, updateDoc, onSnapshot, query, where, serverTimestamp, Timestamp }
   from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
 import { $, avatar, toast } from "./utils.js";
 import { state } from "./state.js";
+import { purgeCall, sweepCalls } from "./cleanup.js";
 
 const RING_TIMEOUT = 45000;   // desiste de chamar após 45 s
 const STALE_MS = 90000;       // ignora chamadas "tocando" mais antigas que isso
 const CONNECT_TIMEOUT = 25000; // tempo máximo para a mídia conectar depois do aceite
+const PURGE_DELAY = 4000;     // quem ligou apaga a chamada 4 s depois do fim (dá tempo do outro lado ver "encerrada")
+const EXPIRE_MS = 24 * 3600 * 1000; // campo expireAt (opcional: política TTL do Firestore, rede de segurança)
+const expireAt = () => Timestamp.fromMillis(Date.now() + EXPIRE_MS);
 const DROP_GRACE = 20000;     // tolerância de queda de rede antes de encerrar
 
 let call = null;              // chamada em andamento
@@ -198,7 +202,7 @@ function createPeer(ref, cfg) {
   pc.onicecandidate = e => {
     if (!e.candidate) return;
     c.candTypes.add(e.candidate.type);
-    addDoc(mine, e.candidate.toJSON()).catch(err => {
+    addDoc(mine, { ...e.candidate.toJSON(), expireAt: expireAt() }).catch(err => {
       console.error("Falha ao enviar candidato ICE:", err);
       if (!c.candWriteFailed) {
         c.candWriteFailed = true;
@@ -349,7 +353,12 @@ function tick() {
 function watchCall(ref, c) {
   c.unsubs.push(onSnapshot(ref, async snap => {
     const d = snap.data();
-    if (!d || call !== c) return;
+    if (call !== c) return;
+    if (!d) {                                   // quem ligou já limpou a chamada
+      if (snap.metadata.fromCache) return;
+      toast("Chamada encerrada.");
+      return cleanup();
+    }
     if (d.status === "declined" || d.status === "ended") {
       toast(d.status === "declined" ? c.peer.username + " recusou a chamada." : "Chamada encerrada.");
       if (d.status === "declined") c.declined = true;
@@ -402,7 +411,7 @@ export async function startCall(peer, video) {
       to: peer.uid, toName: peer.username,
       video, status: "ringing",
       offer: { type: offer.type, sdp: offer.sdp },
-      createdAt: serverTimestamp()
+      createdAt: serverTimestamp(), expireAt: expireAt()
     });
     c.created = true;
     listenCandidates(ref, c);   // agora o documento existe
@@ -478,6 +487,8 @@ function cleanup() {
   $("local-video").srcObject = null;
   $("remote-video").srcObject = null;
   $("screen-video").srcObject = null;
+  // quem ligou apaga a chamada e seus candidatos/atividades para não encher o banco
+  if (c.role === "caller" && c.created) setTimeout(() => purgeCall(c.id).catch(e => console.warn("Limpeza da chamada:", e)), PURGE_DELAY);
   // quem ligou registra a chamada na conversa
   if (c.role === "caller" && c.created) {
     emit("calllog", {
@@ -523,6 +534,8 @@ export function initCalls() {
 
 // Escuta chamadas recebidas enquanto a pessoa estiver logada.
 export function startCalls() {
+  // faxina das chamadas que ficaram para trás (aba fechada, queda de rede, versões antigas)
+  setTimeout(() => { if (state.me) sweepCalls(state.me.uid, () => call?.id || incoming?.id || null); }, 5000);
   const q = query(collection(db, "calls"),
     where("to", "==", state.me.uid), where("status", "==", "ringing"));
   unsubIncoming = onSnapshot(q, snap => {
