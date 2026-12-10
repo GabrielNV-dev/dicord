@@ -1,7 +1,7 @@
 import { db } from "./firebase.js";
 import { doc, getDoc, setDoc, collection, query, where, onSnapshot, updateDoc, deleteDoc, serverTimestamp }
   from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
-import { $, avatar, empty, btn, confirmTap, hhmm, dayLabel, toast, icon } from "./utils.js";
+import { $, avatar, empty, btn, hhmm, dayLabel, toast, icon } from "./utils.js";
 import { state } from "./state.js";
 import { callPeerUid, startCall } from "./call.js";
 import { chatRef } from "./meta.js";

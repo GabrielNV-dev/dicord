@@ -14,8 +14,14 @@ const authError = e => ({
   "auth/invalid-credential": "E-mail ou senha incorretos.",
   "auth/email-already-in-use": "Este e-mail já está cadastrado.",
   "auth/weak-password": "A senha precisa ter pelo menos 6 caracteres.",
-  "auth/invalid-email": "E-mail inválido."
-}[e.code] || e.message);
+  "auth/invalid-email": "E-mail inválido.",
+  "auth/user-not-found": "E-mail ou senha incorretos.",
+  "auth/wrong-password": "E-mail ou senha incorretos.",
+  "auth/too-many-requests": "Muitas tentativas. Aguarde um pouco e tente de novo.",
+  "auth/network-request-failed": "Sem conexão com a internet. Verifique e tente de novo.",
+  "auth/user-disabled": "Esta conta foi desativada.",
+  "auth/operation-not-allowed": "Login por e-mail não está ativado neste projeto."
+}[e.code] || e.message || "Algo deu errado. Tente de novo.");
 
 /**
  * hooks.onLogin()       – chamado depois que o perfil é carregado
@@ -57,6 +63,9 @@ export function initAuth(h) {
     ev.preventDefault();
     $("auth-err").textContent = "";
     const email = $("email").value.trim(), pass = $("pass").value;
+    const go = $("auth-btn");
+    if (go.disabled) return;
+    go.disabled = true;
     try {
       if (mode === "login") {
         await signInWithEmailAndPassword(auth, email, pass);
@@ -79,6 +88,7 @@ export function initAuth(h) {
         await start(cred.user);
       }
     } catch (e) { signingUp = false; $("auth-err").textContent = authError(e); }
+    finally { go.disabled = false; }
   };
 
   onAuthStateChanged(auth, async user => {

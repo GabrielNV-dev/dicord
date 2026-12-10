@@ -7,7 +7,7 @@ import { gifButton, gifImage, safeGif } from "./gifs.js";
 import { state } from "./state.js";
 import { friendList } from "./friends.js";
 import { joinGroupCall, leaveGroupCall, activeCallOf, inGroupCall } from "./groupcall.js";
-import { sfx, startLoop, stopLoop } from "./sound.js";
+import { startLoop, stopLoop } from "./sound.js";
 
 const MAX_MEMBERS = 10;          // contando o criador
 const MAX_FRIENDS = MAX_MEMBERS - 1;

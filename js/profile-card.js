@@ -4,7 +4,7 @@ import { db } from "./firebase.js";
 import { doc, getDoc } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
 import { $, avatar, safeImage, openModal } from "./utils.js";
 import { state } from "./state.js";
-import { BADGES, CATS, TIERS, evaluate, bestOf, badgeById } from "./badges.js";
+import { CATS, TIERS, evaluate, bestOf, badgeById } from "./badges.js";
 import { loadStats, ctxOf } from "./stats.js";
 import { mountFx, FX_FRAMES } from "./frames-fx.js";
 

@@ -4,9 +4,24 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content">
 <title>Papo</title>
+<meta name="description" content="Papo: converse, ligue e jogue com seus amigos em um só lugar.">
+<meta name="color-scheme" content="dark light">
+<meta property="og:type" content="website">
+<meta property="og:title" content="Papo">
+<meta property="og:description" content="Converse, ligue e jogue com seus amigos em um só lugar.">
+<meta property="og:image" content="assets/icon-512.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Papo">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <link rel="icon" href="assets/logo.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="assets/icon-180.png">
+<link rel="manifest" href="manifest.webmanifest">
 <meta name="theme-color" content="#14112a">
 <link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="preconnect" href="https://www.gstatic.com" crossorigin>
+<link rel="modulepreload" href="js/main.js">
 <link href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;500;700&family=Unbounded:wght@600;800&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="css/themes.css">
 <link rel="stylesheet" href="css/base.css">
@@ -438,6 +453,11 @@
   <button class="danger" id="ic-decline" type="button">Recusar</button>
 </div>
 
+<noscript><p style="position:fixed;inset:0;display:grid;place-items:center;background:#14112a;color:#fff;font:16px system-ui;padding:24px;text-align:center">O Papo precisa de JavaScript ativado para funcionar.</p></noscript>
 <script type="module" src="js/main.js"></script>
+<script>
+  // app instalável + abre offline (só em https ou localhost)
+  if ("serviceWorker" in navigator) addEventListener("load", () => navigator.serviceWorker.register("sw.js").catch(() => {}));
+</script>
 </body>
 </html>

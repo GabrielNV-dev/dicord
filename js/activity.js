@@ -23,14 +23,14 @@
    ao mesmo tempo nunca estragam o estado. Os jogos ficam em js/games/.
    ========================================================== */
 import { db } from "./firebase.js";
-import { doc, collection, onSnapshot, setDoc, deleteDoc, getDoc, runTransaction, serverTimestamp }
+import { doc, collection, onSnapshot, deleteDoc, getDoc, runTransaction, serverTimestamp }
   from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
 import { $, toast } from "./utils.js";
 import { state } from "./state.js";
 import { sfx } from "./sound.js";
 import { callInfo, hangup } from "./call.js";
 import { roomInfo } from "./groupcall.js";
-import { GAMES, gameById } from "./games/index.js";
+import { GAMES } from "./games/index.js";
 import { recordGame } from "./stats.js";
 
 const STALE_MS = 3 * 3600 * 1000;      // sessão sem mexer há 3 h = esquecida
@@ -50,7 +50,6 @@ const rid = () => Math.random().toString(36).slice(2, 10) + Date.now().toString(
 const ms = v => v?.toMillis?.() ?? Date.now();
 const ref = id => doc(db, ...ctx.path.slice(0, -1), id);   // um documento por jogo
 
-const GAMEPAD = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 11h4M8 9v4M15 12h.01M18 10h.01"/><path d="M17.3 5H6.7a4 4 0 0 0-4 3.6C2.6 9.4 2 14.5 2 16a3 3 0 0 0 3 3c1 0 1.500-.5 2-1l1.400-1.400a2 2 0 0 1 1.400-.6h4.400a2 2 0 0 1 1.400.6L17 18c.5.5 1 1 2 1a3 3 0 0 0 3-3c0-1.500-.6-6.600-.7-7.400A4 4 0 0 0 17.300 5z"/></svg>';
 
 /* ---------- em que chamada estou? ---------- */
 function currentContext() {
