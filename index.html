@@ -24,6 +24,7 @@
 <link rel="modulepreload" href="js/main.js">
 <link href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;500;700&family=Unbounded:wght@600;800&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="css/themes.css">
+<link rel="stylesheet" href="css/wallpaper.css">
 <link rel="stylesheet" href="css/base.css">
 <link rel="stylesheet" href="css/layout.css">
 <link rel="stylesheet" href="css/call.css">
@@ -312,6 +313,27 @@
     </div>
     <h3>Aparência</h3>
     <div class="themes" id="themes" role="radiogroup" aria-label="Tema"></div>
+    <h3>Cor de destaque</h3>
+    <div class="wall-row">
+      <input type="color" id="st-accent" aria-label="Cor de destaque (botões e suas mensagens)">
+      <button type="button" id="st-accent-reset">Usar a cor do tema</button>
+    </div>
+    <h3>Fundo</h3>
+    <div class="walls" id="walls" role="radiogroup" aria-label="Fundo"></div>
+    <div class="wall-row">
+      <button type="button" id="wall-upload">Enviar imagem ou GIF…</button>
+      <input type="file" id="wall-file" accept="image/*" hidden>
+      <input type="color" id="wall-color" aria-label="Cor sólida de fundo" title="Cor sólida">
+    </div>
+    <div class="wall-row">
+      <input id="wall-url" type="url" placeholder="ou cole o link de uma imagem" aria-label="Link de uma imagem para o fundo">
+      <button type="button" id="wall-url-ok">Usar</button>
+    </div>
+    <div id="wall-opts">
+      <label class="check"><input type="checkbox" id="wall-app"> Usar o fundo no site inteiro, não só nas conversas</label>
+      <label for="wall-dim">Escurecer o fundo (deixa o texto mais legível)</label><input type="range" id="wall-dim" min="0" max="90">
+      <label for="wall-blur">Desfoque</label><input type="range" id="wall-blur" min="0" max="20">
+    </div>
     <h3>Animações</h3>
     <label class="check"><input type="checkbox" id="st-motion"> Mostrar animações mesmo com "reduzir movimento" ligado no sistema</label>
     <small class="hint" id="st-motion-hint"></small>

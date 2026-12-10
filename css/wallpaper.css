@@ -1,0 +1,23 @@
+/* Fundo personalizado. --wall, --wall-dim e --wall-blur vêm de wallpaper.js / theme-init.js.
+   html[data-wall=chat] → só atrás das mensagens; html[data-wall=app] → site inteiro. */
+html[data-wall=chat] .msgs-wrap{isolation:isolate;overflow:hidden}
+html[data-wall=chat] .msgs-wrap::before,
+html[data-wall=app] body::before{content:"";position:absolute;inset:calc(var(--wall-blur,0px) * -2);z-index:-1;background:var(--wall);filter:blur(var(--wall-blur,0px));pointer-events:none}
+html[data-wall=app] body::before{position:fixed}
+/* véu na cor do tema por cima da imagem, para o texto continuar legível */
+html[data-wall=chat] .msgs-wrap::after{content:"";position:absolute;inset:0;z-index:-1;background:color-mix(in srgb,var(--bg) var(--wall-dim,40%),transparent);pointer-events:none}
+html[data-wall=app] main{background:color-mix(in srgb,var(--bg) var(--wall-dim,40%),transparent)}
+html[data-wall=app] aside{background:color-mix(in srgb,var(--panel) min(100%,calc(var(--wall-dim,40%) + 15%)),transparent)}
+html[data-wall=app] #rail{background:color-mix(in srgb,var(--input) min(100%,calc(var(--wall-dim,40%) + 20%)),transparent)}
+
+/* painel de Configurações */
+.walls{display:grid;grid-template-columns:repeat(auto-fill,minmax(70px,1fr));gap:8px}
+.wall{position:relative;height:54px;padding:0;overflow:hidden;border:2px solid var(--line);border-radius:10px;background:var(--sw)}
+.wall:hover{background:var(--sw);border-color:var(--muted)}
+.wall[aria-checked="true"]{border-color:var(--accent);box-shadow:0 0 0 2px color-mix(in srgb,var(--accent) 35%,transparent)}
+.wall span{position:absolute;inset:auto 0 0;padding:2px 4px;font-size:10px;line-height:1.3;color:#fff;background:rgba(0,0,0,.5);text-align:center;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.wall-row{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-top:10px}
+.wall-row input[type=url]{flex:1;min-width:150px;width:auto}
+.modal-card input[type=color]{width:46px;height:38px;padding:3px;flex:none;cursor:pointer}
+.modal-card input[type=range]{padding:0;border:0;background:none;accent-color:var(--accent)}
+#wall-opts.off{opacity:.45;pointer-events:none}

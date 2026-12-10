@@ -1,5 +1,6 @@
 import { initAudioExtras } from "./audio.js";
 import { initTheme } from "./theme.js";
+import { initWallpaper } from "./wallpaper.js";
 import { initAuth } from "./auth.js";
 import { initFriends, startFriends, stopFriends } from "./friends.js";
 import { initChat, openChat, closeChat } from "./chat.js";
@@ -18,6 +19,7 @@ import { initStats, startStats, stopStats, flush as flushStats } from "./stats.j
 import { initActivities, startActivities, stopActivities } from "./activity.js";
 
 initTheme();
+initWallpaper();
 initFx();
 initSound();
 initNav();
