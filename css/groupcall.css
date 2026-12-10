@@ -31,11 +31,26 @@
 .gc-btn.end{background:var(--danger);color:#fff}
 .gc-btn.end:hover{background:var(--danger);filter:brightness(1.12)}
 .gc-btn.end svg{transform:rotate(135deg)}
+.gc-btn.hidden{display:none}
+.gc-btn.share.on{background:var(--success);color:#fff}
+.gc-btn.sfx.on{background:var(--accent);color:var(--accent-ink)}
+.gc-bar{flex-wrap:wrap}
+/* efeitos sonoros: o painel precisa ficar acima da ligação em grupo */
+body.in-group-call #sb-pop{z-index:1150}
+/* tela compartilhada: janela grande no topo, o pessoal numa faixa embaixo */
+.gc-grid.has-screen[data-n]{grid-template-columns:repeat(auto-fit,minmax(min(100%,150px),1fr));align-content:start}
+.gt-screen{grid-column:1/-1;justify-self:center;width:min(100%,calc(64vh * 16 / 9));max-height:64vh;aspect-ratio:16/9;background:#000;outline-color:var(--accent)}
+.gt-screen video{opacity:1;object-fit:contain}
+.gt-screen.local-screen{opacity:.92}
+.gt-acts{position:absolute;top:8px;right:8px;display:flex;gap:6px}
+.gt-act{width:32px;height:32px;padding:0;border-radius:8px;background:rgba(0,0,0,.6);color:#fff;font-size:15px;line-height:1;display:grid;place-items:center}
+.gt-act:hover{background:rgba(0,0,0,.85)}
+.gt-screen:fullscreen{width:100%;max-height:none;border-radius:0;aspect-ratio:auto}
 /* minimizada: vira um cartão no canto, o áudio continua */
 .gcall.min{inset:auto 16px 16px auto;width:min(300px,calc(100vw - 32px));border:1px solid var(--line);border-radius:16px;box-shadow:0 14px 44px #0009}
 .gcall.min .gc-head{padding:8px 12px;border:0}
 .gcall.min .gc-grid{position:absolute;width:1px;height:1px;overflow:hidden;opacity:0;pointer-events:none;padding:0}
-.gcall.min .gc-bar{padding:8px;border:0;gap:10px}
+.gcall.min .gc-bar{padding:8px;border:0;gap:8px}
 .gcall.min .gc-btn{width:42px;height:42px}
 .gcall.min .gc-btn svg{width:20px;height:20px}
 /* grupos: botões de ligar, faixa e aviso */
@@ -54,4 +69,4 @@
 .group-ring .gr-text small{color:var(--muted);font-size:12px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .group-ring button{padding:8px 12px}
 @keyframes gring{from{transform:translate(-50%,-30px);opacity:0}}
-@media(max-width:600px){.gcall.min{inset:auto 8px 8px auto}.gc-head{padding:10px 12px}.group-ring{flex-wrap:wrap}}
+@media(max-width:600px){.gc-bar{gap:8px}.gc-btn{width:46px;height:46px}.gcall.min{inset:auto 8px 8px auto}.gc-head{padding:10px 12px}.group-ring{flex-wrap:wrap}}

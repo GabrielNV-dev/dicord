@@ -6,9 +6,13 @@
 
    groups/{gid}.activeCall = { id, by, byName, video, at }   ← "tem ligação rolando"
    groups/{gid}/calls/{callId}/peers/{uid}
-       name, sid, joinedAt, at, cam, mic                     ← quem está na ligação
+       name, sid, joinedAt, at, cam, mic, screen             ← quem está na ligação (screen = está compartilhando a tela)
    groups/{gid}/calls/{callId}/signals/*
        from, fromName, fromSid, to, toSid, type, payload     ← offer / answer / candidate
+
+   Cada conexão já nasce com 4 linhas de mídia + 1 canal de dados, para nunca precisar renegociar:
+     áudio (microfone) · vídeo (câmera) · vídeo (tela) · áudio (som da tela) · canal "fx" (efeitos sonoros).
+   Compartilhar a tela é só trocar a trilha das linhas de "tela" (replaceTrack).
 
    Regra para não haver "briga" de ofertas: quem ENTRA depois liga para
    quem já estava lá (comparando joinedAt do servidor).
@@ -28,6 +32,7 @@ import { callInfo } from "./call.js";
 const STALE_MS = 90000;      // sem sinal de vida há tanto tempo = ligação/participante morto
 const BEAT_MS = 20000;       // batimento de presença
 const CONNECT_MS = 30000;    // tempo máximo para a mídia de um participante conectar
+const SCREEN_TOTAL_BPS = 6000000;   // teto de envio da tela somado entre todos os participantes (a malha manda uma cópia para cada um)
 
 let gc = null;               // ligação de grupo em andamento
 let ui = null;               // elementos da tela
@@ -50,6 +55,28 @@ export const inGroupCall = () => gc?.group ? gc.group.id : null;
 // sala em que estou (grupo ou canal de voz): usada pelas Atividades
 export const roomInfo = () => gc ? { base: gc.base, callId: gc.callId, title: gc.title } : null;
 export const voiceRoom = () => gc?.voice ? { serverId: gc.voice.serverId, channelId: gc.voice.channelId } : null;
+
+/* ---------- canal de dados (efeitos sonoros) ---------- */
+const dataListeners = new Set();
+export const onGroupData = fn => { dataListeners.add(fn); };
+// manda para todo mundo da ligação; devolve false se não havia ninguém para receber
+export function sendGroupData(obj) {
+  if (!gc) return false;
+  const raw = JSON.stringify(obj);
+  let sent = false;
+  gc.peers.forEach(p => {
+    if (p.dc?.readyState !== "open") return;
+    try { p.dc.send(raw); sent = true; } catch (e) { console.warn("Canal de dados:", e); }
+  });
+  return sent;
+}
+function setupDc(c, p, dc) {
+  p.dc = dc;
+  dc.onmessage = e => {
+    let m; try { m = JSON.parse(e.data); } catch (err) { return; }
+    if (m?.sb) dataListeners.forEach(fn => fn(m.sb, { uid: p.uid, username: p.name }));
+  };
+}
 
 /* ---------- mídia ---------- */
 function mediaError(e) {
@@ -88,15 +115,23 @@ function ensureUI() {
   const mic = mk("mic", "Silenciar microfone", S('<rect x="9" y="2" width="6" height="12" rx="3"/><path d="M19 10v1a7 7 0 0 1-14 0v-1M12 18v4"/><path class="slash" d="M3 3l18 18"/>'));
   const cam = mk("cam", "Ligar câmera", S('<rect x="2" y="6" width="14" height="12" rx="2"/><path d="m22 8-6 4 6 4z"/><path class="slash" d="M3 3l18 18"/>'));
   const act = mk("act act-trigger", "Atividades", S('<path d="M6 11h4M8 9v4M15 12h.01M18 10h.01"/><path d="M17.3 5H6.7a4 4 0 0 0-4 3.6C2.6 9.4 2 14.5 2 16a3 3 0 0 0 3 3c1 0 1.5-.5 2-1l1.4-1.4a2 2 0 0 1 1.4-.6h4.4a2 2 0 0 1 1.4.6L17 18c.5.5 1 1 2 1a3 3 0 0 0 3-3c0-1.5-.6-6.6-.7-7.4A4 4 0 0 0 17.3 5z"/>'));
+  const share = mk("share", "Compartilhar tela", S('<rect x="2" y="3" width="20" height="14" rx="2"/><path d="M8 21h8M12 17v4M12 13V8M9.5 10.5 12 8l2.5 2.5"/>'));
+  const sfxBtn = mk("sfx", "Efeitos sonoros", S('<path d="M9 18V5l12-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="18" cy="16" r="3"/>'));
+  sfxBtn.setAttribute("aria-haspopup", "dialog");
+  const sfxMute = mk("gc-sfxmute", "Não ouvir efeitos sonoros dos outros", S('<path d="M11 5 6 9H2v6h4l5 4V5z"/><path d="M15.5 8.5a5 5 0 0 1 0 7M19 5a10 10 0 0 1 0 14"/><path class="slash" d="M3 3l18 18"/>'));
   const end = mk("end", "Sair da ligação", S('<path d="M3 15c5-6 13-6 18 0l-3 3-3-2v-3a10 10 0 0 0-6 0v3l-3 2z"/>'));
-  bar.append(mic, cam, act, end);
+  if (!navigator.mediaDevices?.getDisplayMedia) share.classList.add("hidden");   // celulares em geral não compartilham tela
+  bar.append(mic, cam, share, act, sfxBtn, sfxMute, end);
 
   root.append(head, grid, bar);
   document.body.append(root);
-  ui = { root, title, sub, grid, mic, cam, end, minBtn };
+  ui = { root, title, sub, grid, mic, cam, share, end, minBtn };
 
   mic.onclick = toggleMic;
   cam.onclick = toggleCam;
+  share.onclick = toggleScreen;
+  sfxBtn.onclick = e => { e.stopPropagation(); document.dispatchEvent(new CustomEvent("opensoundboard", { detail: { anchor: sfxBtn } })); };
+  sfxMute.onclick = e => { e.stopPropagation(); document.dispatchEvent(new Event("togglesfxmute")); };
   act.onclick = e => { e.stopPropagation(); document.dispatchEvent(new CustomEvent("openactivities", { detail: { anchor: act } })); };
   end.onclick = leaveGroupCall;
   minBtn.onclick = () => {
@@ -121,6 +156,55 @@ function makeTile(name, photo, local) {
   ui.grid.append(root);
   return { root, video, status };
 }
+// janela grande com a tela de alguém (ou a minha, só para eu conferir)
+function makeScreenTile(name, local, onMute) {
+  const root = el("div", "gt gt-screen" + (local ? " local-screen" : ""));
+  const video = document.createElement("video");
+  video.autoplay = true; video.playsInline = true; video.muted = !!local;
+  const label = el("div", "gt-name"); label.append(el("span", "", local ? "Sua tela" : "Tela de " + name));
+  const acts = el("div", "gt-acts");
+  const btn = (txt, title) => { const b = el("button", "gt-act", txt); b.type = "button"; b.title = title; b.setAttribute("aria-label", title); return b; };
+  const fs = btn("⛶", "Tela cheia");
+  fs.onclick = () => document.fullscreenElement ? document.exitFullscreen() : root.requestFullscreen?.().catch(() => {});
+  acts.append(fs);
+  let vol = null;
+  if (!local) {
+    vol = btn("🔊", "Silenciar o som desta tela");
+    vol.onclick = () => onMute(vol);
+    acts.append(vol);
+  }
+  root.append(video, label, acts);
+  ui.grid.prepend(root);
+  ui.grid.classList.add("has-screen");
+  return { root, video, vol };
+}
+function dropScreenTile(t) {
+  if (!t) return;
+  if (document.fullscreenElement === t.root) document.exitFullscreen().catch(() => {});
+  t.video.srcObject = null;
+  t.root.remove();
+  if (ui) ui.grid.classList.toggle("has-screen", !!ui.grid.querySelector(".gt-screen"));
+}
+// mostra ou esconde a tela de um participante conforme ele avisou na presença
+function syncScreenTile(c, p) {
+  if (p.screen && !p.screenTile) {
+    p.screenTile = makeScreenTile(p.name, false, btn => {
+      p.screenMuted = !p.screenMuted;
+      applyDeaf();
+      btn.textContent = p.screenMuted ? "🔇" : "🔊";
+      btn.title = p.screenMuted ? "Ouvir o som desta tela" : "Silenciar o som desta tela";
+    });
+    p.screenTile.video.srcObject = p.screenStream;
+    p.screenTile.video.muted = $("u-deaf").classList.contains("off") || p.screenMuted;
+    p.screenTile.video.play?.().catch(() => {});
+    toast(p.name + " está compartilhando a tela.");
+    sfx("shareOn");
+  } else if (!p.screen && p.screenTile) {
+    dropScreenTile(p.screenTile);
+    p.screenTile = null;
+    sfx("shareOff");
+  }
+}
 function paintTile(t, { cam, mic, status }) {
   if (cam !== undefined) t.root.classList.toggle("has-cam", !!cam);
   if (mic !== undefined) t.root.classList.toggle("muted", mic === false);
@@ -139,7 +223,10 @@ const clock = () => {
 function applyDeaf() {
   if (!gc) return;
   const deaf = $("u-deaf").classList.contains("off");
-  gc.peers.forEach(p => { p.tile.video.muted = deaf; });
+  gc.peers.forEach(p => {
+    p.tile.video.muted = deaf;
+    if (p.screenTile) p.screenTile.video.muted = deaf || !!p.screenMuted;
+  });
 }
 function paintControls() {
   if (!gc) return;
@@ -149,6 +236,9 @@ function paintControls() {
   ui.cam.classList.toggle("off", !gc.videoTrack);
   ui.cam.setAttribute("aria-pressed", String(!!gc.videoTrack));
   ui.cam.title = ui.cam.ariaLabel = gc.videoTrack ? "Desligar câmera" : "Ligar câmera";
+  ui.share.classList.toggle("on", !!gc.screen);
+  ui.share.setAttribute("aria-pressed", String(!!gc.screen));
+  ui.share.title = ui.share.ariaLabel = gc.screen ? "Parar de compartilhar" : "Compartilhar tela";
   paintTile(gc.me.tile, { mic: micOn, cam: !!gc.videoTrack });
 }
 
@@ -200,6 +290,8 @@ function addPeer(c, uid, d) {
   const p = {
     uid, sid: d.sid, name: d.name || "Membro", cam: !!d.cam, mic: d.mic !== false,
     pc: null, stream: new MediaStream(), pending: [], remoteSet: false, videoSender: null,
+    screen: !!d.screen, screenStream: new MediaStream(), screenTile: null, screenMuted: false,
+    screenVSender: null, screenASender: null, dc: null,
     tile: makeTile(d.name || "Membro", photo, false), meter: null, connected: false, timers: {}
   };
   p.tile.video.srcObject = p.stream;
@@ -210,14 +302,45 @@ function addPeer(c, uid, d) {
   if (early) { p.pending.push(...early); c.early.delete(uid + ":" + d.sid); }
   c.peers.set(uid, p);
   layout();
+  syncScreenTile(c, p);
+  document.dispatchEvent(new Event("grouppeers"));
   return p;
+}
+
+// posição da linha entre as do mesmo tipo (0 = câmera/microfone, 1 = tela)
+const kindIndex = (pc, t) => {
+  const kind = t.receiver.track.kind;
+  return pc.getTransceivers().filter(x => x.receiver.track.kind === kind).indexOf(t);
+};
+
+// limita o quanto da tela cada participante recebe, para a conexão de quem compartilha aguentar
+function applyScreenBitrate(c) {
+  if (!c.screen) return;
+  const bps = Math.round(Math.min(2500000, Math.max(500000, SCREEN_TOTAL_BPS / Math.max(1, c.peers.size))));
+  c.peers.forEach(p => {
+    const s = p.screenVSender;
+    if (!s) return;
+    try {
+      const pr = s.getParameters();
+      if (!pr.encodings?.length) return;              // ainda não negociou: refaz quando conectar
+      pr.encodings[0].maxBitrate = bps;
+      s.setParameters(pr).catch(() => {});
+    } catch (e) { /* sem suporte */ }
+  });
 }
 
 function newPc(c, p) {
   const pc = new RTCPeerConnection(c.rtc);
   p.pc = pc;
   pc.onicecandidate = e => { if (e.candidate) sendSig(c, p, "candidate", e.candidate.toJSON()); };
+  pc.ondatachannel = e => setupDc(c, p, e.channel);
   pc.ontrack = e => {
+    // a 2ª linha de cada tipo (vídeo/áudio) é a tela compartilhada; a 1ª é câmera/microfone
+    if (kindIndex(pc, e.transceiver) === 1) {
+      if (!p.screenStream.getTracks().includes(e.track)) p.screenStream.addTrack(e.track);
+      p.screenTile?.video.play?.().catch(() => {});
+      return;
+    }
     if (!p.stream.getTracks().includes(e.track)) p.stream.addTrack(e.track);
     p.tile.video.play?.().catch(() => {});
   };
@@ -227,6 +350,7 @@ function newPc(c, p) {
     if (s === "connected") {
       clearTimeout(p.timers.connect);
       paintTile(p.tile, { status: "" });
+      applyScreenBitrate(c);
       if (!p.connected) { p.connected = true; sfx("join"); }
     } else if (s === "disconnected") {
       paintTile(p.tile, { status: "Reconectando…" });
@@ -254,6 +378,11 @@ async function callPeer(c, p) {
     c.stream.getAudioTracks().forEach(t => pc.addTrack(t, c.stream));
     // sempre existe uma linha de vídeo "sendrecv": ligar/desligar a câmera depois não precisa renegociar
     p.videoSender = pc.addTransceiver(c.videoTrack || "video", { direction: "sendrecv", streams: [c.stream] }).sender;
+    // idem para a tela (vídeo + som da tela) e um canal de dados para os efeitos sonoros
+    p.screenVSender = pc.addTransceiver(c.screen?.video || "video", { direction: "sendrecv", streams: [c.screenMS] }).sender;
+    p.screenASender = pc.addTransceiver(c.screen?.audio || "audio", { direction: "sendrecv", streams: [c.screenMS] }).sender;
+    setupDc(c, p, pc.createDataChannel("fx"));
+    applyScreenBitrate(c);
     const offer = await pc.createOffer();
     await pc.setLocalDescription(offer);
     if (gc !== c) return;
@@ -272,11 +401,21 @@ async function onOffer(c, d) {
     p.remoteSet = true;
     c.stream.getAudioTracks().forEach(t => pc.addTrack(t, c.stream));   // reaproveita a linha de áudio da oferta
     pc.getTransceivers().forEach(t => {
-      if (t.receiver.track.kind !== "video") return;
+      const kind = t.receiver.track.kind, idx = kindIndex(pc, t);
+      if (kind === "audio" && idx === 0) return;               // microfone: já saiu pelo addTrack acima
       t.direction = "sendrecv";
-      p.videoSender = t.sender;
-      if (c.videoTrack) t.sender.replaceTrack(c.videoTrack).catch(() => {});
+      if (kind === "video" && idx === 0) {
+        p.videoSender = t.sender;
+        if (c.videoTrack) t.sender.replaceTrack(c.videoTrack).catch(() => {});
+      } else if (kind === "video") {
+        p.screenVSender = t.sender;
+        if (c.screen) t.sender.replaceTrack(c.screen.video).catch(() => {});
+      } else {
+        p.screenASender = t.sender;
+        if (c.screen?.audio) t.sender.replaceTrack(c.screen.audio).catch(() => {});
+      }
     });
+    applyScreenBitrate(c);
     const answer = await pc.createAnswer();
     await pc.setLocalDescription(answer);
     if (gc !== c) return;
@@ -313,9 +452,12 @@ function dropPeer(c, uid) {
   p.meter?.stop();
   if (p.pc) { p.pc.onconnectionstatechange = null; p.pc.close(); }
   p.stream.getTracks().forEach(t => t.stop?.());
+  dropScreenTile(p.screenTile);
   p.tile.root.remove();
   if (p.connected && gc === c) sfx("leave");
   layout();
+  applyScreenBitrate(c);
+  document.dispatchEvent(new Event("grouppeers"));
 }
 
 /* ---------- presença ---------- */
@@ -330,8 +472,9 @@ function watchPeers(c) {
       let p = c.peers.get(uid);
       if (p && p.sid !== d.sid) { dropPeer(c, uid); p = null; }   // a pessoa saiu e entrou de novo
       if (p) {
-        p.cam = !!d.cam; p.mic = d.mic !== false;
+        p.cam = !!d.cam; p.mic = d.mic !== false; p.screen = !!d.screen;
         paintTile(p.tile, { cam: p.cam, mic: p.mic });
+        syncScreenTile(c, p);
         return;
       }
       const alive = Date.now() - (ms(d.at) ?? Date.now()) < STALE_MS;
@@ -382,6 +525,7 @@ async function joinRoom({ base, group = null, title, withVideo, useActive, callI
   const me = state.me;
   const c = gc = {
     group, base, useActive, voice, title, callId, sid: rid(), stream, videoTrack: stream.getVideoTracks()[0] || null,
+    screen: null, screenMS: new MediaStream(),
     peers: new Map(), early: new Map(), unsubs: [], timers: {}, chain: Promise.resolve(),
     joinedAt: 0, startedAt: Date.now(), rtc: null, active: null, me: null, sigFailed: false
   };
@@ -411,7 +555,7 @@ async function joinRoom({ base, group = null, title, withVideo, useActive, callI
 
     await setDoc(peerRef(c, me.uid), {
       name: me.username, sid: c.sid, joinedAt: serverTimestamp(), at: serverTimestamp(),
-      cam: !!c.videoTrack, mic: c.stream.getAudioTracks()[0]?.enabled !== false
+      cam: !!c.videoTrack, mic: c.stream.getAudioTracks()[0]?.enabled !== false, screen: false
     });
     c.joinedAt = ms((await getDocFromServer(peerRef(c, me.uid))).data().joinedAt);
     if (c.useActive) await updateDoc(groupRef(c), { activeCall: { ...c.active, at: serverTimestamp() } });
@@ -451,9 +595,12 @@ export async function leaveGroupCall() {
   c.me.meter?.stop();
   c.stream.getTracks().forEach(t => t.stop());
   c.videoTrack?.stop();
+  c.screen?.stream.getTracks().forEach(t => t.stop());
+  c.screen = null;
   const wasLast = c.peers.size === 0;
   c.peers.clear();
-  if (ui) { ui.root.classList.add("hidden"); ui.grid.replaceChildren(); }
+  if (ui) { ui.root.classList.add("hidden"); ui.grid.replaceChildren(); ui.grid.classList.remove("has-screen"); }
+  if (document.fullscreenElement && ui?.root.contains(document.fullscreenElement)) document.exitFullscreen().catch(() => {});
   document.body.classList.remove("in-group-call");
   setInCall(false);
   sfx("leave");
@@ -497,4 +644,55 @@ async function toggleCam() {
   }
   paintControls();
   updateDoc(peerRef(c, state.me.uid), { cam: !!c.videoTrack }).catch(console.warn);
+}
+
+/* ---------- compartilhar a tela (com o som) ---------- */
+async function toggleScreen() {
+  const c = gc; if (!c) return;
+  if (c.screen) return stopScreen();
+  if (!navigator.mediaDevices?.getDisplayMedia) return toast("Este navegador não compartilha a tela.");
+  let ss;
+  try {
+    ss = await navigator.mediaDevices.getDisplayMedia({
+      video: { width: { ideal: 1280 }, height: { ideal: 720 }, frameRate: { ideal: 30 } },
+      // som do sistema/aba, sem filtros de voz (eles estragariam música e jogo)
+      audio: { echoCancellation: false, noiseSuppression: false, autoGainControl: false, suppressLocalAudioPlayback: true },
+      systemAudio: "include",           // opções que só o Chrome/Edge entendem; os outros ignoram
+      selfBrowserSurface: "exclude"
+    });
+  } catch (e) {
+    if (e.name !== "NotAllowedError") toast("Não foi possível compartilhar a tela.");
+    return;
+  }
+  if (gc !== c || c.screen) { ss.getTracks().forEach(t => t.stop()); return; }
+  const video = ss.getVideoTracks()[0], audio = ss.getAudioTracks()[0] || null;
+  if ("contentHint" in video) video.contentHint = audio ? "motion" : "detail";   // com som costuma ser jogo/vídeo: prioriza fluidez; sem som, texto: prioriza nitidez
+  video.addEventListener("ended", () => { if (gc === c && c.screen?.video === video) stopScreen(); });   // botão "Parar de compartilhar" do navegador
+  c.screen = { stream: ss, video, audio };
+  c.peers.forEach(p => {
+    p.screenVSender?.replaceTrack(video).catch(() => {});
+    p.screenASender?.replaceTrack(audio).catch(() => {});
+  });
+  applyScreenBitrate(c);
+  c.screenTile = makeScreenTile(state.me.username, true);
+  c.screenTile.video.srcObject = new MediaStream([video]);
+  paintControls();
+  sfx("shareOn");
+  updateDoc(peerRef(c, state.me.uid), { screen: true }).catch(console.warn);
+  if (!audio) toast("Compartilhando sem som. Para levar o som, escolha \"Tela inteira\" ou uma aba e marque \"Compartilhar áudio\".", 6500);
+}
+
+function stopScreen() {
+  const c = gc; if (!c || !c.screen) return;
+  const { stream } = c.screen;
+  c.screen = null;
+  c.peers.forEach(p => {
+    p.screenVSender?.replaceTrack(null).catch(() => {});
+    p.screenASender?.replaceTrack(null).catch(() => {});
+  });
+  stream.getTracks().forEach(t => t.stop());
+  dropScreenTile(c.screenTile); c.screenTile = null;
+  paintControls();
+  sfx("shareOff");
+  updateDoc(peerRef(c, state.me.uid), { screen: false }).catch(console.warn);
 }

@@ -1,7 +1,7 @@
 // Efeitos sonoros na chamada (como a "mesa de som" do Discord).
 //  - sons prontos são sintetizados na hora (WebAudio): nenhum arquivo de áudio;
 //  - cada pessoa pode guardar até 5 sons próprios (até 6 s), só visíveis para ela;
-//  - o som toca nos dois lados pelo canal de dados da chamada (P2P);
+//  - o som toca em todo mundo pelo canal de dados da chamada (P2P), seja chamada 1 a 1 ou ligação em grupo/canal de voz;
 //  - botão para não ouvir os efeitos dos outros.
 import { userPrefs } from "./audio.js";
 import { db } from "./firebase.js";
@@ -12,6 +12,11 @@ import { $, toast } from "./utils.js";
 import { state } from "./state.js";
 import { audioContext, soundPrefs } from "./sound.js";
 import { callInfo, sendCallData, onCallData } from "./call.js";
+import { roomInfo, sendGroupData, onGroupData } from "./groupcall.js";
+
+// chamada 1 a 1 ou ligação em grupo: o que estiver em andamento
+const inCall = () => !!(callInfo() || roomInfo());
+const sendData = obj => callInfo() ? sendCallData(obj) : sendGroupData(obj);
 
 const MAX_S = 6;              // duração máxima de um som próprio
 const MAX_CUSTOM = 5;         // quantos sons próprios cada pessoa guarda
@@ -200,7 +205,7 @@ const muted = () => get("papo-sb-mute", "0") === "1";
 const deaf = () => $("u-deaf").classList.contains("off");
 
 function canSend() {
-  if (!callInfo()) { toast("Entre em uma chamada para usar os efeitos sonoros."); return false; }
+  if (!inCall()) { toast("Entre em uma chamada para usar os efeitos sonoros."); return false; }
   const now = Date.now();
   if (now - lastSend < COOLDOWN) { toast("Calma! Espere um instante entre os efeitos.", 1500); return false; }
   lastSend = now;
@@ -210,7 +215,7 @@ function canSend() {
 function useBuiltin(id) {
   if (!canSend()) return;
   playBuiltin(id);
-  sendCallData({ sb: { t: "b", id } });
+  sendData({ sb: { t: "b", id } });
 }
 
 async function useCustom(item) {
@@ -218,10 +223,10 @@ async function useCustom(item) {
   const key = hash(item.audio);
   try { await playCustom(item.audio, key); }
   catch (e) { console.warn(e); toast("Não foi possível tocar esse som."); return; }
-  if (sentKeys.has(key)) return sendCallData({ sb: { t: "r", k: key } });
+  if (sentKeys.has(key)) return sendData({ sb: { t: "r", k: key } });
   const total = Math.ceil(item.audio.length / CHUNK);
-  if (!sendCallData({ sb: { t: "s", k: key, n: item.name.slice(0, 20), total } })) return;
-  for (let i = 0; i < total; i++) sendCallData({ sb: { t: "p", k: key, i, d: item.audio.slice(i * CHUNK, (i + 1) * CHUNK) } });
+  if (!sendData({ sb: { t: "s", k: key, n: item.name.slice(0, 20), total } })) return;
+  for (let i = 0; i < total; i++) sendData({ sb: { t: "p", k: key, i, d: item.audio.slice(i * CHUNK, (i + 1) * CHUNK) } });
   sentKeys.add(key);
 }
 
@@ -234,30 +239,31 @@ function accept(peer) {
 
 async function onData(m, peer) {
   if (!m || typeof m !== "object" || userPrefs(peer?.uid).nosfx) return;
+  const ik = k => (peer?.uid || "") + ":" + k;      // cada remetente tem as suas partes e o seu cache
   try {
     if (m.t === "b" && typeof m.id === "string") {
       if (!accept(peer) || !BUILTIN.some(s => s.id === m.id)) return;
       playBuiltin(m.id);
       toast(`🔊 ${peer.username}: ${BUILTIN.find(s => s.id === m.id).name}`, 1800);
     } else if (m.t === "s" && typeof m.k === "string" && Number.isInteger(m.total) && m.total > 0 && m.total <= 25) {
-      incomingParts.set(m.k, { name: String(m.n || "som").slice(0, 20), parts: [], total: m.total, size: 0 });
+      incomingParts.set(ik(m.k), { name: String(m.n || "som").slice(0, 20), parts: [], total: m.total, size: 0 });
     } else if (m.t === "p" && typeof m.k === "string" && typeof m.d === "string" && m.d.length <= CHUNK + 10) {
-      const p = incomingParts.get(m.k);
+      const p = incomingParts.get(ik(m.k));
       if (!p || !Number.isInteger(m.i) || m.i < 0 || m.i >= p.total) return;
       p.parts[m.i] = m.d;
       p.size += m.d.length;
-      if (p.size > MAX_B64) return incomingParts.delete(m.k);
+      if (p.size > MAX_B64) return incomingParts.delete(ik(m.k));
       if (p.parts.filter(Boolean).length === p.total) {
-        incomingParts.delete(m.k);
+        incomingParts.delete(ik(m.k));
         const url = p.parts.join("");
         if (!WAV.test(url) || url.length > MAX_B64) return;
-        remoteCache.set(m.k, { url, name: p.name });
+        remoteCache.set(ik(m.k), { url, name: p.name });
         if (!accept(peer)) return;
         await playCustom(url, m.k);
         toast(`🔊 ${peer.username}: ${p.name}`, 1800);
       }
     } else if (m.t === "r" && typeof m.k === "string") {
-      const r = remoteCache.get(m.k);
+      const r = remoteCache.get(ik(m.k));
       if (!r || !accept(peer)) return;
       await playCustom(r.url, m.k);
       toast(`🔊 ${peer.username}: ${r.name}`, 1800);
@@ -376,40 +382,50 @@ function render() {
   $("sb-add").disabled = myList.length >= MAX_CUSTOM;
 }
 
+let anchor = null;          // botão que abriu o painel (o da chamada 1 a 1 ou o da ligação em grupo)
+const anchorEl = () => anchor && anchor.isConnected ? anchor : $("c-sfx");
 function place() {
-  const r = $("c-sfx").getBoundingClientRect(), p = pop();
+  const r = anchorEl().getBoundingClientRect(), p = pop();
   const w = Math.min(420, innerWidth - 16);
   p.style.width = w + "px";
   p.style.left = Math.max(8, Math.min(innerWidth - w - 8, r.left + r.width / 2 - w / 2)) + "px";
   p.style.bottom = innerHeight - r.top + 10 + "px";
 }
 
-async function openPop() {
-  if (!callInfo()) return;
+async function openPop(from) {
+  if (!inCall()) return;
+  anchor = from || $("c-sfx");
   render();
   place();
   pop().classList.remove("hidden");
-  $("c-sfx").classList.add("on");
-  $("c-sfx").setAttribute("aria-expanded", "true");
+  anchorEl().classList.add("on");
+  anchorEl().setAttribute("aria-expanded", "true");
   if (!loaded) { await loadMine(); render(); }
 }
 function closePop() {
   pop().classList.add("hidden");
-  $("c-sfx").classList.remove("on");
-  $("c-sfx").setAttribute("aria-expanded", "false");
+  for (const b of new Set([$("c-sfx"), anchor])) { b?.classList.remove("on"); b?.setAttribute("aria-expanded", "false"); }
 }
 
 function paintMute() {
   const m = muted();
-  $("c-sfxmute").classList.toggle("off", m);
-  $("c-sfxmute").setAttribute("aria-pressed", String(m));
   const label = m ? "Ouvir efeitos sonoros dos outros" : "Não ouvir efeitos sonoros dos outros";
-  $("c-sfxmute").title = label;
-  $("c-sfxmute").setAttribute("aria-label", label);
+  document.querySelectorAll("#c-sfxmute, .gc-sfxmute").forEach(b => {      // botão da chamada 1 a 1 e o da ligação em grupo
+    b.classList.toggle("off", m);
+    b.setAttribute("aria-pressed", String(m));
+    b.title = label;
+    b.setAttribute("aria-label", label);
+  });
+}
+function toggleMute() {
+  set("papo-sb-mute", muted() ? "0" : "1");
+  if (muted()) stopCurrent();
+  paintMute();
+  toast(muted() ? "Você não vai mais ouvir os efeitos sonoros dos outros." : "Efeitos sonoros dos outros ativados.", 2200);
 }
 
 export function initSoundboard() {
-  $("c-sfx").onclick = e => { e.stopPropagation(); pop().classList.contains("hidden") ? openPop() : closePop(); };
+  $("c-sfx").onclick = e => { e.stopPropagation(); pop().classList.contains("hidden") ? openPop($("c-sfx")) : closePop(); };
   $("sb-all").onclick = () => { showAll = !showAll; render(); place(); };
   $("sb-add").onclick = () => $("sb-file").click();
   $("sb-file").onchange = async e => {
@@ -417,22 +433,25 @@ export function initSoundboard() {
     e.target.value = "";
     if (f) await addSound(f);
   };
-  $("c-sfxmute").onclick = () => {
-    set("papo-sb-mute", muted() ? "0" : "1");
-    if (muted()) stopCurrent();
-    paintMute();
-    toast(muted() ? "Você não vai mais ouvir os efeitos sonoros dos outros." : "Efeitos sonoros dos outros ativados.", 2200);
-  };
+  $("c-sfxmute").onclick = toggleMute;
+  document.addEventListener("opensoundboard", e => { pop().classList.contains("hidden") ? openPop(e.detail?.anchor) : closePop(); });
+  document.addEventListener("togglesfxmute", toggleMute);
+  document.addEventListener("groupcallchange", paintMute);       // o botão do grupo é criado depois
   paintMute();
   document.addEventListener("click", e => { if (!pop().classList.contains("hidden") && !e.target.closest("#sb-pop")) closePop(); });
   document.addEventListener("keydown", e => { if (e.key === "Escape") closePop(); });
   addEventListener("resize", () => { if (!pop().classList.contains("hidden")) place(); });
   onCallData(onData);
+  onGroupData(onData);
   // chamada começou/terminou: limpa o que é só daquela chamada
-  document.addEventListener("callchange", () => {
-    if (!callInfo()) { closePop(); stopCurrent(); }
+  const reset = () => {
+    if (!inCall()) { closePop(); stopCurrent(); }
     sentKeys = new Set(); incomingParts.clear(); remoteCache.clear(); lastSend = 0;
-  });
+  };
+  document.addEventListener("callchange", reset);
+  document.addEventListener("groupcallchange", reset);
+  // entrou/saiu gente na ligação em grupo: quem chegou agora não tem os sons já enviados, então reenvia por inteiro
+  document.addEventListener("grouppeers", () => { sentKeys = new Set(); });
 }
 
 export function stopSoundboard() {
