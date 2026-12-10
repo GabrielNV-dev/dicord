@@ -53,8 +53,10 @@ function paintAll() {
 /* ---------- topo: banner, foto, nome e insígnias ---------- */
 function paintHead() {
   const p = cur, u = p.user;
+  const hasData = Object.keys(u).length > 0;     // a entrada só toca quando o perfil já tem dados
   $("pview").style.setProperty("--acc", accentOf(u.accent));
-  applyLook($("pview").querySelector(".pv-win"), u, { live: true, outside: true });
+  applyLook($("pview").querySelector(".pv-win"), u, { live: true, outside: true, enter: !p.entered && hasData });
+  if (hasData) p.entered = true;
 
   const banner = $("pv-banner");
   paintBanner(banner, u);

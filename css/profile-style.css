@@ -42,3 +42,67 @@
 .pf-row-clear{margin:6px 0 2px}
 .pf-gif-badge{display:inline-block;margin-left:6px;padding:1px 6px;border-radius:6px;background:var(--panel);font-size:11px;color:var(--muted)}
 .font-demo .pcard-name{display:inline;margin:0;font-size:inherit}
+
+/* =========================================================
+   ANIMAÇÕES DO PERFIL (js/profile-anim.js)
+   "Reduzir movimento" já desliga tudo (base.css).
+   ========================================================= */
+.pf-layer{position:absolute;inset:0;border-radius:inherit;overflow:hidden;pointer-events:none;z-index:3}
+.pf-canvas{position:absolute;inset:0;width:100%;height:100%}
+.pcard-body,.pcard-banner{position:relative}
+.fx-frame .av-wrap .dot,.fx-frame .pv-avwrap .dot{z-index:2}
+.fx-frame :is(.pcard-av,.pv-avwrap) .avatar{position:relative;z-index:1}
+
+/* ---------- fundo do cartão ---------- */
+.pf-layer[data-bg=shimmer]::before{content:"";position:absolute;inset:0;background:linear-gradient(105deg,transparent 38%,rgba(255,255,255,.16) 50%,transparent 62%);background-size:260% 100%;animation:pf-sweep 3.8s ease-in-out infinite}
+.pf-layer[data-bg=aurora]{background:radial-gradient(circle at 20% 15%,color-mix(in srgb,var(--acc) 55%,transparent),transparent 52%),radial-gradient(circle at 85% 75%,rgba(70,200,255,.32),transparent 52%),radial-gradient(circle at 55% 45%,rgba(255,100,200,.22),transparent 50%);background-size:220% 220%;mix-blend-mode:screen;opacity:.75;animation:pf-aurora 9s ease-in-out infinite alternate}
+.pf-layer[data-bg=breathe]{box-shadow:inset 0 0 46px 2px var(--acc);animation:pf-breathe 3.4s ease-in-out infinite}
+.pf-layer[data-bg=scan]{background:repeating-linear-gradient(0deg,rgba(255,255,255,.05) 0 1px,transparent 1px 3px)}
+.pf-layer[data-bg=scan]::before{content:"";position:absolute;left:0;right:0;height:38%;background:linear-gradient(transparent,color-mix(in srgb,var(--acc) 22%,transparent),transparent);animation:pf-scan 4.2s linear infinite}
+@keyframes pf-sweep{0%{background-position:130% 0}100%{background-position:-130% 0}}
+@keyframes pf-aurora{0%{background-position:0% 0%}100%{background-position:100% 100%}}
+@keyframes pf-breathe{0%,100%{opacity:.15}50%{opacity:.8}}
+@keyframes pf-scan{0%{top:-40%}100%{top:105%}}
+
+/* ---------- avatar ---------- */
+.fx-frame[data-av=float] :is(.pcard-av,.pv-avwrap){animation:pf-float 3.2s ease-in-out infinite}
+.fx-frame[data-av=bounce] :is(.pcard-av,.pv-avwrap){animation:pf-bounce 1.3s cubic-bezier(.3,0,.4,1) infinite}
+.fx-frame[data-av=wobble] :is(.pcard-av,.pv-avwrap){animation:pf-wobble 2.4s ease-in-out infinite;transform-origin:50% 90%}
+.fx-frame[data-av=heartbeat] :is(.pcard-av,.pv-avwrap){animation:pf-heart 1.5s ease-in-out infinite}
+.fx-frame[data-av=pulse] :is(.pcard-av,.pv-avwrap) .avatar{animation:pf-pulse 1.8s ease-out infinite}
+.fx-frame[data-av=ring] :is(.pcard-av,.pv-avwrap)::before{content:"";position:absolute;inset:-5px;border-radius:50%;z-index:0;background:conic-gradient(from var(--ang),var(--acc),#ff7ac8,#5cd6ff,#7dffb2,var(--acc));animation:fx-spin 3s linear infinite}
+@keyframes pf-float{0%,100%{transform:translateY(0)}50%{transform:translateY(-7px)}}
+@keyframes pf-bounce{0%,100%{transform:translateY(0)}35%{transform:translateY(-14px)}55%{transform:translateY(0)}70%{transform:translateY(-4px)}85%{transform:translateY(0)}}
+@keyframes pf-wobble{0%,100%{transform:rotate(0)}20%{transform:rotate(-7deg)}50%{transform:rotate(6deg)}75%{transform:rotate(-3deg)}}
+@keyframes pf-heart{0%,40%,100%{transform:scale(1)}15%{transform:scale(1.09)}30%{transform:scale(.97)}}
+@keyframes pf-pulse{0%{box-shadow:0 0 0 0 color-mix(in srgb,var(--acc) 70%,transparent)}100%{box-shadow:0 0 0 16px transparent}}
+
+/* ---------- banner ---------- */
+.fx-frame[data-bn=pan] :is(.pcard-banner,.pv-banner).has-img{animation:pf-pan 14s ease-in-out infinite alternate}
+.fx-frame[data-bn=breathe] :is(.pcard-banner,.pv-banner){animation:pf-bright 4s ease-in-out infinite}
+.fx-frame[data-bn=shimmer] :is(.pcard-banner,.pv-banner){position:relative;overflow:hidden}
+.fx-frame[data-bn=shimmer] :is(.pcard-banner,.pv-banner)::before{content:"";position:absolute;inset:0;background:linear-gradient(105deg,transparent 35%,rgba(255,255,255,.3) 50%,transparent 65%);background-size:260% 100%;animation:pf-sweep 3.2s ease-in-out infinite}
+@keyframes pf-pan{0%{background-position:0% 50%}100%{background-position:100% 50%}}
+@keyframes pf-bright{0%,100%{filter:brightness(.92) saturate(1)}50%{filter:brightness(1.22) saturate(1.25)}}
+
+/* ---------- entrada (só nos filhos, para não brigar com a borda animada) ---------- */
+.fx-frame[data-enter] > :not(.pf-layer):not(canvas){animation-duration:.6s;animation-fill-mode:both;animation-timing-function:cubic-bezier(.2,.8,.2,1)}
+.fx-frame[data-enter] > :nth-child(2){animation-delay:.08s}
+.fx-frame[data-enter] > :nth-child(3){animation-delay:.16s}
+.fx-frame[data-enter=rise] > :not(.pf-layer):not(canvas){animation-name:pf-in-rise}
+.fx-frame[data-enter=zoom] > :not(.pf-layer):not(canvas){animation-name:pf-in-zoom}
+.fx-frame[data-enter=flip] > :not(.pf-layer):not(canvas){animation-name:pf-in-flip;transform-origin:50% 0}
+.fx-frame[data-enter=slide] > :not(.pf-layer):not(canvas){animation-name:pf-in-slide}
+.fx-frame[data-enter=bounce] > :not(.pf-layer):not(canvas){animation-name:pf-in-bounce;animation-duration:.75s}
+@keyframes pf-in-rise{from{opacity:0;transform:translateY(22px)}to{opacity:1;transform:none}}
+@keyframes pf-in-zoom{from{opacity:0;transform:scale(.86)}to{opacity:1;transform:none}}
+@keyframes pf-in-flip{from{opacity:0;transform:perspective(700px) rotateX(-70deg)}to{opacity:1;transform:none}}
+@keyframes pf-in-slide{from{opacity:0;transform:translateX(-34px)}to{opacity:1;transform:none}}
+@keyframes pf-in-bounce{0%{opacity:0;transform:scale(.6)}55%{opacity:1;transform:scale(1.06)}78%{transform:scale(.97)}100%{transform:scale(1)}}
+
+/* ---------- editor: miniaturas ---------- */
+.anim-demo{display:grid;place-items:center;width:100%;height:42px;border-radius:8px;background:var(--panel);overflow:hidden;position:relative;font-size:20px}
+.anim-demo .avatar{width:28px;height:28px;font-size:12px}
+.anim-demo .pcard-av{margin:0;display:block}
+.anim-demo.bn{display:block;background:linear-gradient(90deg,#f66,#66f,#3dd,#f66) center/300% 100%}
+.pf-replay{margin-top:8px}

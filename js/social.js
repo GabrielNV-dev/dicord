@@ -7,6 +7,7 @@ import { state } from "./state.js";
 import { prefs } from "./notify.js";
 import { avatarUpload, bannerImage } from "./media.js";
 import { FONTS, NAME_FX, fontOf, fxOf, nameColorOf, loadFont } from "./profile-style.js";
+import { AV_ANIMS, BG_ANIMS, BN_ANIMS, ENTERS, PARTICLES, avAnimOf, bgAnimOf, bnAnimOf, enterOf, particlesOf, applyAnim, replayEnter } from "./profile-anim.js";
 import { BANNER_COLORS, bannerOf, accentOf, renderCard, bannerImgOf, rememberBanner, avatarGifOf, rememberAvatar, paintAvatarGif, normalizeLink, medal, openBadges, FRAMES, CSTYLES, frameOf, cstyleOf, applyLook } from "./profile-card.js";
 import { evaluate, badgeById } from "./badges.js";
 import { ctxOf } from "./stats.js";
@@ -19,7 +20,8 @@ export const dotKind = s => s === "invisible" ? "off" : (s || "online");
 let timer = null, unsubMe = null;
 // rascunho do editor: img = imagem/GIF do banner ("" = sem imagem); imgChanged = precisa gravar
 let draft = { photo: "", banner: "#5865f2", accent: "#8b6cff", img: "", imgChanged: false, showcase: [], frame: "none", cardStyle: "default",
-  avatarGif: "", avatarChanged: false, nameFont: "default", bodyFont: "default", nameFx: "none", nameColor: "" };
+  avatarGif: "", avatarChanged: false, nameFont: "default", bodyFont: "default", nameFx: "none", nameColor: "",
+  avAnim: "none", bgAnim: "none", bnAnim: "none", enter: "none", particles: "none" };
 let refreshSwatches = [];
 
 const mine = () => doc(db, "users", state.me.uid);
@@ -52,10 +54,12 @@ function paintMe() {
 }
 
 // cartão que abre ao clicar no avatar (como no Discord)
+let popFresh = false;      // a animação de entrada só toca quando o cartão abre
 function paintPop() {
   if (!popOpen()) return;
   const me = state.me, s = me.status || "online";
-  renderCard($("mp-card"), { uid: me.uid, name: me.username, user: me, kind: dotKind(s), sub: me.statusText || "", since: me.since });
+  renderCard($("mp-card"), { uid: me.uid, name: me.username, user: me, kind: dotKind(s), sub: me.statusText || "", since: me.since, enter: popFresh });
+  popFresh = false;
   $("mp-sdot").dataset.kind = dotKind(s);
   $("mp-slabel").textContent = STATUS[s];
 }
@@ -77,7 +81,8 @@ function draftUser() {
   return { photo: draft.photo, banner: draft.banner, accent: draft.accent, about: val("pf-about"), statusText: val("pf-text"),
     pronouns: val("pf-pron"), location: val("pf-loc"), link: normalizeLink(val("pf-link")), interests: val("pf-int"),
     showcase: draft.showcase, hasBannerImg: !!draft.img, frame: draft.frame, cardStyle: draft.cardStyle,
-    nameFont: draft.nameFont, bodyFont: draft.bodyFont, nameFx: draft.nameFx, nameColor: draft.nameColor };
+    nameFont: draft.nameFont, bodyFont: draft.bodyFont, nameFx: draft.nameFx, nameColor: draft.nameColor,
+    avAnim: draft.avAnim, bgAnim: draft.bgAnim, bnAnim: draft.bnAnim, enter: draft.enter, particles: draft.particles };
 }
 function paintPreview() {
   const me = state.me, status = $("pf-status").value, u = draftUser();
@@ -88,9 +93,54 @@ function paintPreview() {
   refreshSwatches.forEach(f => f());
   paintLookPickers();
   paintTextPickers();
+  paintAnimPickers();
   paintShowcasePicker();
   $("pf-gif-clear").classList.toggle("hidden", !draft.avatarGif);
   $("pf-nc-clear").classList.toggle("hidden", !draft.nameColor);
+}
+
+// animações do perfil (cada botão mostra a animação rodando, quando dá)
+function paintAnimPickers() {
+  const make = (box, list, key, demo) => {
+    if (!box.children.length) {
+      for (const o of list) {
+        const b = document.createElement("button");
+        b.type = "button"; b.className = "opt-tile"; b.dataset.id = o.id;
+        b.setAttribute("role", "radio"); b.setAttribute("aria-label", o.name);
+        b.append(demo(o), Object.assign(document.createElement("span"), { textContent: o.name }));
+        b.onclick = () => { draft[key] = o.id; paintPreview(); if (key === "enter") replayEnter($("pf-preview"), o.id); };
+        box.append(b);
+      }
+    }
+    for (const b of box.children) b.setAttribute("aria-checked", String(b.dataset.id === draft[key]));
+  };
+  const emoji = o => { const d = document.createElement("span"); d.className = "anim-demo"; d.textContent = o.name.split(" ")[0].length <= 3 && o.id !== "none" ? o.name.split(" ")[0] : "∅"; return d; };
+  make($("pf-avanim"), AV_ANIMS, "avAnim", o => {
+    const d = document.createElement("span"), w = document.createElement("span"), a = document.createElement("span");
+    d.className = "anim-demo fx-frame"; w.className = "pcard-av av-wrap"; a.className = "avatar";
+    d.style.setProperty("--acc", draft.accent);
+    a.style.background = "linear-gradient(135deg,#7c5cff,#ff8a5c)";
+    if (o.id !== "none") d.dataset.av = o.id;
+    w.append(a); d.append(w);
+    return d;
+  });
+  make($("pf-bgfx"), BG_ANIMS, "bgAnim", o => {
+    const d = document.createElement("span");
+    d.className = "anim-demo fx-frame";
+    d.style.setProperty("--acc", draft.accent);
+    applyAnim(d, { bgAnim: o.id }, { live: false });
+    return d;
+  });
+  make($("pf-bnanim"), BN_ANIMS, "bnAnim", o => {
+    const d = document.createElement("span"), b = document.createElement("span");
+    d.className = "anim-demo bn fx-frame"; b.className = "pcard-banner has-img";
+    b.style.cssText = "position:absolute;inset:0;height:100%;background:linear-gradient(90deg,#f66,#66f,#3dd,#f66) center/300% 100%";
+    if (o.id !== "none") d.dataset.bn = o.id;
+    d.append(b);
+    return d;
+  });
+  make($("pf-enter"), ENTERS, "enter", emoji);
+  make($("pf-particles"), PARTICLES, "particles", emoji);
 }
 
 // fonte do nome, efeito do nome e fonte do texto (cada botão já mostra o resultado)
@@ -221,6 +271,7 @@ export function startSocial() {
       hasBannerImg: !!d.hasBannerImg, bannerAt: d.bannerAt || 0,
       hasAvatarGif: !!d.hasAvatarGif, avatarAt: d.avatarAt || 0,
       nameFont: fontOf(d.nameFont), bodyFont: fontOf(d.bodyFont), nameFx: fxOf(d.nameFx), nameColor: nameColorOf(d.nameColor),
+      avAnim: avAnimOf(d.avAnim), bgAnim: bgAnimOf(d.bgAnim), bnAnim: bnAnimOf(d.bnAnim), enter: enterOf(d.enter), particles: particlesOf(d.particles),
       profileLoaded: true,
       since: d.createdAt?.toDate?.() || null, receipts: d.receipts !== false, status: STATUS[d.status] ? d.status : "online"
     });
@@ -248,7 +299,7 @@ export function initSocial() {
   ["pf-status", "pf-text", "pf-about", "pf-pron", "pf-loc", "pf-link", "pf-int"].forEach(id => $(id).addEventListener("input", paintPreview));
 
   // clicar no avatar abre o cartão
-  $("open-profile").onclick = e => { e.stopPropagation(); if (popOpen()) closePop(); else { $("me-pop").classList.remove("hidden"); paintPop(); } };
+  $("open-profile").onclick = e => { e.stopPropagation(); if (popOpen()) closePop(); else { popFresh = true; $("me-pop").classList.remove("hidden"); paintPop(); } };
   $("mp-status").onclick = e => { e.stopPropagation(); const h = $("mp-sub").classList.toggle("hidden"); $("mp-status").classList.toggle("open", !h); };
   $("mp-sub").querySelectorAll("[data-s]").forEach(b => b.onclick = e => { e.stopPropagation(); pickStatus(b.dataset.s); });
   $("mp-copy").onclick = async () => {
@@ -262,7 +313,8 @@ export function initSocial() {
     const me = state.me;
     draft = { photo: me.photo || "", banner: bannerOf(me.banner), accent: accentOf(me.accent), img: "", imgChanged: false, showcase: [...(me.showcase || [])],
       frame: frameOf(me.frame), cardStyle: cstyleOf(me.cardStyle),
-      avatarGif: "", avatarChanged: false, nameFont: fontOf(me.nameFont), bodyFont: fontOf(me.bodyFont), nameFx: fxOf(me.nameFx), nameColor: nameColorOf(me.nameColor) };
+      avatarGif: "", avatarChanged: false, nameFont: fontOf(me.nameFont), bodyFont: fontOf(me.bodyFont), nameFx: fxOf(me.nameFx), nameColor: nameColorOf(me.nameColor),
+      avAnim: avAnimOf(me.avAnim), bgAnim: bgAnimOf(me.bgAnim), bnAnim: bnAnimOf(me.bnAnim), enter: enterOf(me.enter), particles: particlesOf(me.particles) };
     $("pf-about").value = me.about || "";
     $("pf-text").value = me.statusText || "";
     $("pf-pron").value = me.pronouns || "";
@@ -281,6 +333,7 @@ export function initSocial() {
   $("pf-pick").onclick = () => $("pf-file").click();
   $("pf-remove").onclick = () => { draft.photo = ""; if (draft.avatarGif || state.me.hasAvatarGif) { draft.avatarGif = ""; draft.avatarChanged = true; } paintPreview(); };
   $("pf-gif-clear").onclick = () => { draft.avatarGif = ""; draft.avatarChanged = true; paintPreview(); };
+  $("pf-replay").onclick = () => replayEnter($("pf-preview"), draft.enter);
   $("pf-nc-clear").onclick = () => { draft.nameColor = ""; paintPreview(); };
   swatches($("pf-ncolors"), ACCENTS, () => draft.nameColor, c => { draft.nameColor = c; }, "Cor do nome");
   $("pf-file").onchange = async e => {
@@ -322,6 +375,7 @@ export function initSocial() {
         photo: draft.photo, banner: draft.banner, accent: draft.accent,
         frame: frameOf(draft.frame), cardStyle: cstyleOf(draft.cardStyle),
         nameFont: fontOf(draft.nameFont), bodyFont: fontOf(draft.bodyFont), nameFx: fxOf(draft.nameFx), nameColor: nameColorOf(draft.nameColor),
+        avAnim: avAnimOf(draft.avAnim), bgAnim: bgAnimOf(draft.bgAnim), bnAnim: bnAnimOf(draft.bnAnim), enter: enterOf(draft.enter), particles: particlesOf(draft.particles),
         about: val("pf-about").slice(0, 190), statusText: val("pf-text").slice(0, 60),
         pronouns: val("pf-pron").slice(0, 20), location: val("pf-loc").slice(0, 30),
         link: normalizeLink(val("pf-link")), interests: val("pf-int").slice(0, 120),

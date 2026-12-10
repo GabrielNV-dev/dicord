@@ -8,6 +8,7 @@ import { CATS, TIERS, evaluate, bestOf, badgeById } from "./badges.js";
 import { loadStats, ctxOf } from "./stats.js";
 import { mountFx, FX_FRAMES } from "./frames-fx.js";
 import { applyTextStyle } from "./profile-style.js";
+import { applyAnim } from "./profile-anim.js";
 
 export const BANNER_COLORS = ["#5865f2", "#3ba55d", "#eb459e", "#f0b232", "#ed4245", "#1abc9c", "#9b59b6", "#80848e"];
 const HEX = /^#[0-9a-f]{6}$/i;
@@ -36,10 +37,11 @@ export const cstyleOf = v => CSTYLES.some(c => c.id === v) ? v : "default";
 
 /** Aplica borda + estilo num elemento. live = com efeitos animados (canvas);
  *  outside = o efeito também sai para fora da borda (janela de perfil). */
-export function applyLook(node, { frame, cardStyle, accent } = {}, { live = false, outside = false } = {}) {
+export function applyLook(node, { frame, cardStyle, accent } = {}, { live = false, outside = false, enter = false } = {}) {
   const f = frameOf(frame), c = cstyleOf(cardStyle), acc = accentOf(accent);
   node.classList.add("fx-frame");
   applyTextStyle(node, arguments[1]);          // fontes, efeito e cor do nome
+  applyAnim(node, arguments[1], { live, enter }); // animações: entrada, avatar, fundo, banner, partículas
   node.dataset.frame = f;
   node.dataset.cs = c;
   const cur = node._fx;
@@ -120,6 +122,7 @@ export function renderCard(card, p) {
   card.style.setProperty("--acc", accentOf(u.accent));
   card.replaceChildren();
   delete card.dataset.frame;
+  delete card.dataset.enter;        // a entrada só toca quando p.enter pede (senão repetiria a cada redesenho)
 
   const banner = el("div", "pcard-banner");
   paintBanner(banner, u, p.bannerImg);
@@ -170,7 +173,7 @@ export function renderCard(card, p) {
   all.onclick = e => { e.stopPropagation(); openBadges({ uid: p.uid, name: p.name, user: u, since }); };
   body.append(all);
   card.append(banner, body);
-  applyLook(card, u, { live: true });
+  applyLook(card, u, { live: true, enter: !!p.enter });
 
   // insígnias: usa o que já sabemos (o meu) ou busca
   const paint = d => {
