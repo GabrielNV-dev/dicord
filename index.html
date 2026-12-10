@@ -37,6 +37,7 @@
 <link rel="stylesheet" href="css/badges.css">
 <link rel="stylesheet" href="css/profile-view.css">
 <link rel="stylesheet" href="css/frames.css">
+<link rel="stylesheet" href="css/profile-style.css">
 <link rel="stylesheet" href="css/gifs.css">
 <link rel="stylesheet" href="css/mobile.css">
 <!-- aplica o tema salvo antes da página aparecer (evita piscar) -->
@@ -332,8 +333,9 @@
       <div class="pf-form">
         <fieldset><legend>Aparência</legend>
           <label>Foto de perfil</label>
-          <div class="pf-photo-row"><button type="button" id="pf-pick">Trocar foto</button><button type="button" class="link" id="pf-remove">Remover</button></div>
-          <input type="file" id="pf-file" accept="image/*" hidden>
+          <div class="pf-photo-row"><button type="button" id="pf-pick">Trocar foto ou GIF</button><button type="button" class="link" id="pf-remove">Remover</button><button type="button" class="link hidden" id="pf-gif-clear">Tirar a animação</button></div>
+          <input type="file" id="pf-file" accept="image/gif,image/png,image/jpeg,image/webp" hidden>
+          <small class="hint">GIF animado (até ~500 KB) anima no seu cartão e no seu perfil; nas listas aparece o primeiro quadro.</small>
           <label>Banner</label>
           <div class="swatches" id="pf-banners" role="radiogroup" aria-label="Cor do banner"></div>
           <div class="pf-photo-row"><button type="button" id="pf-bn-pick">🎞️ Enviar GIF ou imagem</button><button type="button" class="link hidden" id="pf-bn-clear">Tirar imagem</button></div>
@@ -345,6 +347,17 @@
         <fieldset><legend>Borda do perfil</legend>
           <div class="opt-grid" id="pf-frames" role="radiogroup" aria-label="Borda do perfil"></div>
           <small class="hint">Aparece em volta do seu cartão e da sua janela de perfil.</small>
+        </fieldset>
+        <fieldset><legend>Fontes e nome</legend>
+          <label>Fonte do nome</label>
+          <div class="opt-grid fonts" id="pf-nfonts" role="radiogroup" aria-label="Fonte do nome"></div>
+          <label>Efeito do nome</label>
+          <div class="opt-grid" id="pf-nfx" role="radiogroup" aria-label="Efeito do nome"></div>
+          <label>Cor do nome</label>
+          <div class="swatches" id="pf-ncolors" role="radiogroup" aria-label="Cor do nome"></div>
+          <div class="pf-row-clear"><button type="button" class="link hidden" id="pf-nc-clear">Usar a cor padrão</button></div>
+          <label>Fonte do texto (sobre mim, informações)</label>
+          <div class="opt-grid fonts" id="pf-bfonts" role="radiogroup" aria-label="Fonte do texto"></div>
         </fieldset>
         <fieldset><legend>Estilo do cartão</legend>
           <div class="opt-grid" id="pf-cstyles" role="radiogroup" aria-label="Estilo do cartão"></div>

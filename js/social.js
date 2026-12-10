@@ -5,8 +5,9 @@ import { doc, onSnapshot, updateDoc, setDoc, deleteDoc, serverTimestamp }
 import { $, avatar, toast, hhmm, dayLabel, openModal, closeModal } from "./utils.js";
 import { state } from "./state.js";
 import { prefs } from "./notify.js";
-import { squarePhoto, bannerImage } from "./media.js";
-import { BANNER_COLORS, bannerOf, accentOf, renderCard, bannerImgOf, rememberBanner, normalizeLink, medal, openBadges, FRAMES, CSTYLES, frameOf, cstyleOf, applyLook } from "./profile-card.js";
+import { avatarUpload, bannerImage } from "./media.js";
+import { FONTS, NAME_FX, fontOf, fxOf, nameColorOf, loadFont } from "./profile-style.js";
+import { BANNER_COLORS, bannerOf, accentOf, renderCard, bannerImgOf, rememberBanner, avatarGifOf, rememberAvatar, paintAvatarGif, normalizeLink, medal, openBadges, FRAMES, CSTYLES, frameOf, cstyleOf, applyLook } from "./profile-card.js";
 import { evaluate, badgeById } from "./badges.js";
 import { ctxOf } from "./stats.js";
 import { soundPrefs, sfx, startLoop, stopLoop, isLooping } from "./sound.js";
@@ -17,7 +18,8 @@ const ACCENTS = ["#8b6cff", "#5865f2", "#3ee6a8", "#f2b66d", "#ff5d73", "#e59bd6
 export const dotKind = s => s === "invisible" ? "off" : (s || "online");
 let timer = null, unsubMe = null;
 // rascunho do editor: img = imagem/GIF do banner ("" = sem imagem); imgChanged = precisa gravar
-let draft = { photo: "", banner: "#5865f2", accent: "#8b6cff", img: "", imgChanged: false, showcase: [], frame: "none", cardStyle: "default" };
+let draft = { photo: "", banner: "#5865f2", accent: "#8b6cff", img: "", imgChanged: false, showcase: [], frame: "none", cardStyle: "default",
+  avatarGif: "", avatarChanged: false, nameFont: "default", bodyFont: "default", nameFx: "none", nameColor: "" };
 let refreshSwatches = [];
 
 const mine = () => doc(db, "users", state.me.uid);
@@ -42,6 +44,7 @@ export function presenceText(u) {
 function paintMe() {
   const me = state.me;
   avatar($("me-av"), me.username, me.photo);
+  if (me.hasAvatarGif) avatarGifOf(me.uid, me).then(img => { if (state.me === me && img) paintAvatarGif($("me-av"), img); });
   const s = me.status || "online";
   $("me-status").textContent = me.statusText || STATUS[s];
   $("me-dot").dataset.kind = dotKind(s);
@@ -73,17 +76,58 @@ const val = id => $(id).value.trim();
 function draftUser() {
   return { photo: draft.photo, banner: draft.banner, accent: draft.accent, about: val("pf-about"), statusText: val("pf-text"),
     pronouns: val("pf-pron"), location: val("pf-loc"), link: normalizeLink(val("pf-link")), interests: val("pf-int"),
-    showcase: draft.showcase, hasBannerImg: !!draft.img, frame: draft.frame, cardStyle: draft.cardStyle };
+    showcase: draft.showcase, hasBannerImg: !!draft.img, frame: draft.frame, cardStyle: draft.cardStyle,
+    nameFont: draft.nameFont, bodyFont: draft.bodyFont, nameFx: draft.nameFx, nameColor: draft.nameColor };
 }
 function paintPreview() {
   const me = state.me, status = $("pf-status").value, u = draftUser();
   renderCard($("pf-preview"), { uid: me.uid, name: me.username, user: u, kind: dotKind(status), sub: u.statusText || STATUS[status],
-    since: me.since, stats: { s: me.stats || {}, rating: me.rating }, bannerImg: draft.img });
+    since: me.since, stats: { s: me.stats || {}, rating: me.rating }, bannerImg: draft.img, avatarGif: draft.avatarGif });
   $("pf-count").textContent = $("pf-about").value.length + "/190";
   $("pf-bn-clear").classList.toggle("hidden", !draft.img);
   refreshSwatches.forEach(f => f());
   paintLookPickers();
+  paintTextPickers();
   paintShowcasePicker();
+  $("pf-gif-clear").classList.toggle("hidden", !draft.avatarGif);
+  $("pf-nc-clear").classList.toggle("hidden", !draft.nameColor);
+}
+
+// fonte do nome, efeito do nome e fonte do texto (cada botão já mostra o resultado)
+function paintTextPickers() {
+  const make = (box, list, key, demo) => {
+    if (!box.children.length) {
+      for (const o of list) {
+        const b = document.createElement("button");
+        b.type = "button"; b.className = "opt-tile"; b.dataset.id = o.id;
+        b.setAttribute("role", "radio"); b.setAttribute("aria-label", o.name);
+        b.append(demo(o), Object.assign(document.createElement("span"), { textContent: o.name }));
+        b.onclick = () => { draft[key] = o.id; paintPreview(); };
+        box.append(b);
+      }
+    }
+    for (const b of box.children) b.setAttribute("aria-checked", String(b.dataset.id === draft[key]));
+  };
+  const fontDemo = o => {
+    loadFont(o.id);
+    const d = document.createElement("span");
+    d.className = "font-demo";
+    d.textContent = "Aa Papo";
+    if (o.family) d.style.fontFamily = o.family;
+    return d;
+  };
+  make($("pf-nfonts"), FONTS, "nameFont", fontDemo);
+  make($("pf-bfonts"), FONTS, "bodyFont", fontDemo);
+  make($("pf-nfx"), NAME_FX, "nameFx", o => {
+    const d = document.createElement("span"), n = document.createElement("span");
+    d.className = "font-demo fx fx-frame";
+    n.className = "pcard-name";             // pega o mesmo efeito do nome no cartão
+    n.textContent = "Nome";
+    d.append(n);
+    d.style.setProperty("--acc", draft.accent);
+    if (o.id !== "none") d.dataset.nfx = o.id;
+    return d;
+  });
 }
 
 // escolha da borda e do estilo do cartão (cada botão já mostra o efeito)
@@ -175,6 +219,8 @@ export function startSocial() {
       pronouns: d.pronouns || "", location: d.location || "", link: d.link || "", interests: d.interests || "",
       showcase: Array.isArray(d.showcase) ? d.showcase.filter(id => badgeById(id)).slice(0, 3) : [],
       hasBannerImg: !!d.hasBannerImg, bannerAt: d.bannerAt || 0,
+      hasAvatarGif: !!d.hasAvatarGif, avatarAt: d.avatarAt || 0,
+      nameFont: fontOf(d.nameFont), bodyFont: fontOf(d.bodyFont), nameFx: fxOf(d.nameFx), nameColor: nameColorOf(d.nameColor),
       profileLoaded: true,
       since: d.createdAt?.toDate?.() || null, receipts: d.receipts !== false, status: STATUS[d.status] ? d.status : "online"
     });
@@ -215,7 +261,8 @@ export function initSocial() {
     closePop();
     const me = state.me;
     draft = { photo: me.photo || "", banner: bannerOf(me.banner), accent: accentOf(me.accent), img: "", imgChanged: false, showcase: [...(me.showcase || [])],
-      frame: frameOf(me.frame), cardStyle: cstyleOf(me.cardStyle) };
+      frame: frameOf(me.frame), cardStyle: cstyleOf(me.cardStyle),
+      avatarGif: "", avatarChanged: false, nameFont: fontOf(me.nameFont), bodyFont: fontOf(me.bodyFont), nameFx: fxOf(me.nameFx), nameColor: nameColorOf(me.nameColor) };
     $("pf-about").value = me.about || "";
     $("pf-text").value = me.statusText || "";
     $("pf-pron").value = me.pronouns || "";
@@ -228,16 +275,26 @@ export function initSocial() {
     paintPreview();
     openModal("profile");
     if (me.hasBannerImg) { const img = await bannerImgOf(me.uid, me); if (!draft.imgChanged) { draft.img = img; paintPreview(); } }
+    if (me.hasAvatarGif) { const g = await avatarGifOf(me.uid, me); if (!draft.avatarChanged) { draft.avatarGif = g; paintPreview(); } }
   };
   document.addEventListener("click", e => { if (popOpen() && !e.target.closest("#me-pop")) closePop(); });
   $("pf-pick").onclick = () => $("pf-file").click();
-  $("pf-remove").onclick = () => { draft.photo = ""; paintPreview(); };
+  $("pf-remove").onclick = () => { draft.photo = ""; if (draft.avatarGif || state.me.hasAvatarGif) { draft.avatarGif = ""; draft.avatarChanged = true; } paintPreview(); };
+  $("pf-gif-clear").onclick = () => { draft.avatarGif = ""; draft.avatarChanged = true; paintPreview(); };
+  $("pf-nc-clear").onclick = () => { draft.nameColor = ""; paintPreview(); };
+  swatches($("pf-ncolors"), ACCENTS, () => draft.nameColor, c => { draft.nameColor = c; }, "Cor do nome");
   $("pf-file").onchange = async e => {
     const f = e.target.files[0];
     e.target.value = "";
     if (!f) return;
-    try { draft.photo = await squarePhoto(f); paintPreview(); }
-    catch (err) { toast("Não foi possível ler essa imagem."); }
+    try {
+      const r = await avatarUpload(f);
+      draft.photo = r.photo; draft.avatarGif = r.gif; draft.avatarChanged = true;
+      paintPreview();
+      if (r.gif) toast("GIF carregado: ele anima no seu cartão e perfil. Nas listas aparece o 1º quadro.", 4500);
+    } catch (err) {
+      toast(err.message === "gif-grande" ? "Esse GIF é grande demais (máx. ~500 KB). Reduza em ezgif.com e tente de novo." : "Não foi possível ler essa imagem.", 5000);
+    }
   };
   $("pf-bn-pick").onclick = () => $("pf-bn-file").click();
   $("pf-bn-clear").onclick = () => { draft.img = ""; draft.imgChanged = true; paintPreview(); };
@@ -264,6 +321,7 @@ export function initSocial() {
       const data = {
         photo: draft.photo, banner: draft.banner, accent: draft.accent,
         frame: frameOf(draft.frame), cardStyle: cstyleOf(draft.cardStyle),
+        nameFont: fontOf(draft.nameFont), bodyFont: fontOf(draft.bodyFont), nameFx: fxOf(draft.nameFx), nameColor: nameColorOf(draft.nameColor),
         about: val("pf-about").slice(0, 190), statusText: val("pf-text").slice(0, 60),
         pronouns: val("pf-pron").slice(0, 20), location: val("pf-loc").slice(0, 30),
         link: normalizeLink(val("pf-link")), interests: val("pf-int").slice(0, 120),
@@ -275,6 +333,12 @@ export function initSocial() {
         if (draft.img) await setDoc(banner, { img: draft.img, at }); else await deleteDoc(banner).catch(() => {});
         Object.assign(data, { hasBannerImg: !!draft.img, bannerAt: at });
         rememberBanner(me.uid, at, draft.img);
+      }
+      if (draft.avatarChanged) {
+        const at = Date.now(), av = doc(db, "users", me.uid, "media", "avatar");
+        if (draft.avatarGif) await setDoc(av, { img: draft.avatarGif, at }); else await deleteDoc(av).catch(() => {});
+        Object.assign(data, { hasAvatarGif: !!draft.avatarGif, avatarAt: at });
+        rememberAvatar(me.uid, at, draft.avatarGif);
       }
       await updateDoc(mine(), data);
       state.me.status = status;

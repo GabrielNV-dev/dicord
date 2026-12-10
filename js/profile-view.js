@@ -5,7 +5,7 @@ import { doc, getDoc, setDoc, deleteDoc, serverTimestamp }
   from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
 import { $, avatar, safeImage, openModal, closeModal, toast, btn, confirmTap, empty } from "./utils.js";
 import { state } from "./state.js";
-import { accentOf, paintBanner, bannerImgOf, medal, openBadges, safeLink, applyLook } from "./profile-card.js";
+import { accentOf, paintBanner, bannerImgOf, avatarGifOf, paintAvatarGif, medal, openBadges, safeLink, applyLook } from "./profile-card.js";
 import { evaluate, bestOf, badgeById } from "./badges.js";
 import { loadStats, ctxOf } from "./stats.js";
 import { friendList, friendInfo, requestWith, sendRequest, acceptRequest, renderLists } from "./friends.js";
@@ -61,6 +61,8 @@ function paintHead() {
   bannerImgOf(p.uid, u).then(img => { if (cur === p && img) paintBanner(banner, u, img); });
 
   avatar($("pv-av"), p.name, u.photo);
+  $("pv-av").classList.remove("is-gif");
+  avatarGifOf(p.uid, u).then(img => { if (cur === p && img) paintAvatarGif($("pv-av"), img); });
   paintDot();
   $("pv-name").textContent = p.name;
   $("pv-user").textContent = u.usernameLower || p.name.toLowerCase();

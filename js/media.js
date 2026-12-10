@@ -69,6 +69,23 @@ export async function record() {
   };
 }
 
+/* ---------- foto de perfil (com GIF animado) ---------- */
+// Devolve { photo, gif }. photo = quadrado 160x160 JPEG (1º quadro do GIF), vai no documento do
+// usuário e aparece nas listas. gif = GIF original (só se couber), vai em users/{uid}/media/avatar
+// e aparece animado no cartão e na janela de perfil.
+export async function avatarUpload(file) {
+  const photo = await squarePhoto(file);
+  if (file.type !== "image/gif") return { photo, gif: "" };
+  const gif = await new Promise((ok, fail) => {
+    const r = new FileReader();
+    r.onload = () => ok(r.result);
+    r.onerror = () => fail(r.error);
+    r.readAsDataURL(file);
+  });
+  if (gif.length > MAX_GIF) throw new Error("gif-grande");
+  return { photo, gif };
+}
+
 /* ---------- banner do perfil ---------- */
 export const MAX_GIF = 700000;   // caracteres do data URL (igual ao das regras): ~500 KB de arquivo
 

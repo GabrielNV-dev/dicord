@@ -1,0 +1,44 @@
+/* Fontes, efeitos do nome, estilos extras de cartão e avatar animado.
+   Carregado depois de frames.css para poder sobrescrever os estilos de cartão. */
+
+/* ---------- fontes ---------- */
+.fx-frame[data-nf] :is(.pcard-name,.pv-name){font-family:var(--nf)}
+.fx-frame[data-bf] :is(.pcard-about,.pcard-sub,.pcard-sec p,.pcard-chip,.pv-sec p,.pv-sec .pcard-chip,.pv-user,.pv-pron){font-family:var(--bf)}
+.fx-frame[data-bf] :is(.pcard-sec h4,.pv-sec h4){font-family:var(--bf)}
+.fx-frame[data-nf] .pcard-name,.fx-frame[data-nf] .pv-name{line-height:1.2}
+
+/* ---------- cor e efeito do nome ---------- */
+.fx-frame[data-nc] :is(.pcard-name,.pv-name){color:var(--nc)}
+.fx-frame[data-nfx] :is(.pcard-name,.pv-name){--nc2:var(--nc,var(--acc))}
+.fx-frame[data-nfx=glow] :is(.pcard-name,.pv-name){color:var(--nc,#fff);text-shadow:0 0 6px var(--nc2),0 0 18px var(--nc2),0 0 34px var(--nc2)}
+.fx-frame[data-nfx=gradient] :is(.pcard-name,.pv-name),
+.fx-frame[data-nfx=rainbow] :is(.pcard-name,.pv-name),
+.fx-frame[data-nfx=shine] :is(.pcard-name,.pv-name),
+.fx-frame[data-nfx=fire] :is(.pcard-name,.pv-name){-webkit-background-clip:text;background-clip:text;color:transparent;text-shadow:none;background-size:200% 100%}
+.fx-frame[data-nfx=gradient] :is(.pcard-name,.pv-name){background-image:linear-gradient(90deg,var(--nc2),#ff7ac8,var(--nc2));animation:pf-slide 4s linear infinite}
+.fx-frame[data-nfx=rainbow] :is(.pcard-name,.pv-name){background-image:linear-gradient(90deg,#ff4d6d,#ffb84d,#4dff88,#4dd2ff,#9b6bff,#ff4d6d);animation:pf-slide 3s linear infinite}
+.fx-frame[data-nfx=shine] :is(.pcard-name,.pv-name){background-image:linear-gradient(100deg,var(--nc,var(--text)) 35%,#fff 50%,var(--nc,var(--text)) 65%);animation:pf-slide 2.6s linear infinite}
+.fx-frame[data-nfx=fire] :is(.pcard-name,.pv-name){background-image:linear-gradient(90deg,#ff3d00,#ffb300,#ffe082,#ffb300,#ff3d00);animation:pf-slide 2.2s linear infinite;filter:drop-shadow(0 0 6px rgba(255,100,0,.55))}
+@keyframes pf-slide{to{background-position:-200% 0}}
+
+/* ---------- avatar animado (GIF) ---------- */
+.avatar.is-gif{background-color:var(--panel)}
+
+/* ---------- estilos extras de cartão ---------- */
+.fx-frame[data-cs=sunset]{--tint:linear-gradient(160deg,rgba(255,120,70,.42),rgba(200,60,190,.26) 55%,transparent 88%);--fill:var(--tint),linear-gradient(var(--panel),var(--panel))}
+.fx-frame[data-cs=ocean]{--tint:linear-gradient(170deg,rgba(0,190,255,.38),rgba(20,70,200,.28) 60%,transparent 90%);--fill:var(--tint),linear-gradient(var(--panel),var(--panel))}
+.fx-frame[data-cs=forest]{--tint:linear-gradient(160deg,rgba(60,200,110,.34),rgba(20,110,80,.26) 58%,transparent 90%);--fill:var(--tint),linear-gradient(var(--panel),var(--panel))}
+.fx-frame[data-cs=candy]{--tint:linear-gradient(150deg,rgba(255,130,200,.42),rgba(130,170,255,.3) 60%,transparent 90%);--fill:var(--tint),linear-gradient(var(--panel),var(--panel))}
+.fx-frame[data-cs=midnight]{--tint:radial-gradient(circle at 18% 12%,rgba(120,90,255,.42),transparent 55%),radial-gradient(circle at 88% 78%,rgba(60,120,255,.28),transparent 55%);--fill:var(--tint),linear-gradient(#070816,#070816);--text:#e9ebff;--muted:#8d92c4;--line:#1d2145;color:#e9ebff}
+.modal-card.pv-win.fx-frame:is([data-cs=sunset],[data-cs=ocean],[data-cs=forest],[data-cs=candy]){--fill:var(--tint),linear-gradient(var(--bg),var(--bg))}
+.modal-card.pv-win.fx-frame[data-cs=midnight]{--fill:var(--tint),linear-gradient(#070816,#070816)}
+.fx-frame:is([data-cs=sunset],[data-cs=ocean],[data-cs=forest],[data-cs=candy],[data-cs=midnight]) .pv-sec{padding:12px 14px;border-radius:12px;background:rgba(0,0,0,.22);border:1px solid color-mix(in srgb,var(--acc) 26%,transparent);margin-top:12px}
+.fx-frame:is([data-cs=sunset],[data-cs=ocean],[data-cs=forest],[data-cs=candy],[data-cs=midnight]) .pcard-chip{background:rgba(0,0,0,.28)}
+
+/* ---------- editor: miniaturas de fonte e efeito ---------- */
+.opt-grid.fonts{grid-template-columns:repeat(auto-fill,minmax(108px,1fr))}
+.opt-tile .font-demo{display:block;width:100%;text-align:center;font-size:20px;line-height:42px;height:42px;overflow:hidden;white-space:nowrap;color:var(--text);background:var(--panel);border-radius:8px}
+.opt-tile .font-demo.fx{font-size:18px;font-weight:700}
+.pf-row-clear{margin:6px 0 2px}
+.pf-gif-badge{display:inline-block;margin-left:6px;padding:1px 6px;border-radius:6px;background:var(--panel);font-size:11px;color:var(--muted)}
+.font-demo .pcard-name{display:inline;margin:0;font-size:inherit}

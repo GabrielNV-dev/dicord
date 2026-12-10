@@ -7,6 +7,7 @@ import { state } from "./state.js";
 import { CATS, TIERS, evaluate, bestOf, badgeById } from "./badges.js";
 import { loadStats, ctxOf } from "./stats.js";
 import { mountFx, FX_FRAMES } from "./frames-fx.js";
+import { applyTextStyle } from "./profile-style.js";
 
 export const BANNER_COLORS = ["#5865f2", "#3ba55d", "#eb459e", "#f0b232", "#ed4245", "#1abc9c", "#9b59b6", "#80848e"];
 const HEX = /^#[0-9a-f]{6}$/i;
@@ -26,7 +27,9 @@ export const FRAMES = [
 ];
 export const CSTYLES = [
   { id: "default", name: "Padrão" }, { id: "glass", name: "Vidro" }, { id: "neon", name: "Neon" },
-  { id: "gradient", name: "Degradê" }, { id: "terminal", name: "Terminal" }, { id: "royal", name: "Real" }
+  { id: "gradient", name: "Degradê" }, { id: "terminal", name: "Terminal" }, { id: "royal", name: "Real" },
+  { id: "sunset", name: "🌅 Pôr do sol" }, { id: "ocean", name: "🌊 Oceano" }, { id: "forest", name: "🌲 Floresta" },
+  { id: "candy", name: "🍬 Algodão-doce" }, { id: "midnight", name: "🌌 Meia-noite" }
 ];
 export const frameOf = v => FRAMES.some(f => f.id === v) ? v : "none";
 export const cstyleOf = v => CSTYLES.some(c => c.id === v) ? v : "default";
@@ -36,6 +39,7 @@ export const cstyleOf = v => CSTYLES.some(c => c.id === v) ? v : "default";
 export function applyLook(node, { frame, cardStyle, accent } = {}, { live = false, outside = false } = {}) {
   const f = frameOf(frame), c = cstyleOf(cardStyle), acc = accentOf(accent);
   node.classList.add("fx-frame");
+  applyTextStyle(node, arguments[1]);          // fontes, efeito e cor do nome
   node.dataset.frame = f;
   node.dataset.cs = c;
   const cur = node._fx;
@@ -66,6 +70,29 @@ export async function bannerImgOf(uid, user) {
   return img;
 }
 export const rememberBanner = (uid, at, img) => bannerCache.set(uid + ":" + at, img);
+
+/* ---------- foto em GIF (lida sob demanda, igual ao banner) ---------- */
+const avatarCache = new Map();   // "uid:versão" -> data URL | ""
+export async function avatarGifOf(uid, user) {
+  if (!user?.hasAvatarGif) return "";
+  const key = uid + ":" + (user.avatarAt || 0);
+  if (avatarCache.has(key)) return avatarCache.get(key);
+  let img = "";
+  try { const s = await getDoc(doc(db, "users", uid, "media", "avatar")); img = s.data()?.img || ""; }
+  catch (e) { console.warn("Foto animada:", e); }
+  img = /^data:image\/gif;base64,/.test(img) ? img : "";
+  avatarCache.set(key, img);
+  return img;
+}
+export const rememberAvatar = (uid, at, img) => avatarCache.set(uid + ":" + at, img);
+
+// troca a foto estática pelo GIF (só aceita data:image/gif)
+export function paintAvatarGif(node, img) {
+  if (!node || !/^data:image\/gif;base64,/.test(img || "")) return;
+  node.textContent = "";
+  node.style.background = `center / cover no-repeat url("${img.replace(/["\\\n]/g, "")}")`;
+  node.classList.add("is-gif");
+}
 
 export function paintBanner(node, user, img) {
   node.style.background = safeImage(img) ? `center / cover no-repeat url("${img.replace(/["\\\n]/g, "")}")` : bannerOf(user?.banner);
@@ -101,6 +128,8 @@ export function renderCard(card, p) {
   const body = el("div", "pcard-body");
   const wrap = el("span", "av-wrap pcard-av"), av = el("span", "avatar big"), dot = el("i", "dot");
   avatar(av, p.name, u.photo);
+  if (p.avatarGif !== undefined) paintAvatarGif(av, p.avatarGif);
+  else avatarGifOf(p.uid, u).then(img => { if (card.isConnected && img) paintAvatarGif(av, img); });
   dot.dataset.kind = p.kind || "off";
   wrap.append(av, dot);
 
