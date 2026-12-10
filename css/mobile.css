@@ -33,6 +33,7 @@
   #view-friends .head{gap:6px 8px}
   #view-friends .head-title{display:flex;border:0;padding:0;font-size:17px}
   #view-friends .head-title svg{display:none}
+  #view-friends .head-download{display:none}
   #view-friends .head-create-group{order:2;margin-left:auto;padding:8px 12px;font-size:13px}
   #view-friends .tabs{order:3;width:100%;flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none;gap:2px}
   #view-friends .tabs::-webkit-scrollbar{display:none}

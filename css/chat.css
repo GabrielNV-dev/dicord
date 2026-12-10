@@ -98,7 +98,7 @@ button.sure{background:var(--danger);color:#fff}
 .create-group-btn{width:100%;display:flex;align-items:center;justify-content:center;gap:10px;margin:8px 0 4px;padding:11px 12px;border-radius:12px;background:var(--accent);color:var(--accent-ink);font-weight:700;font-size:14px;box-shadow:0 4px 14px color-mix(in srgb,var(--accent) 35%,transparent)}
 .create-group-btn:hover{background:var(--accent);filter:brightness(1.1)}
 .create-group-btn svg{width:18px;height:18px}
-.head-create-group{margin-left:auto;padding:8px 14px;border-radius:12px;background:var(--accent);color:var(--accent-ink);font-weight:700;white-space:nowrap}
+.head-create-group{padding:8px 14px;border-radius:12px;background:var(--accent);color:var(--accent-ink);font-weight:700;white-space:nowrap}
 .head-create-group:hover{background:var(--accent);filter:brightness(1.1)}
 #group-section{margin-top:2px}
 .side-title.nogap{margin-top:8px;padding-top:8px;text-transform:uppercase;font-size:11px;font-weight:700;letter-spacing:.08em}
@@ -145,3 +145,12 @@ button.sure{background:var(--danger);color:#fff}
 .group-create-footer .primary:disabled{opacity:.45;cursor:not-allowed}
 .group-create-panel{padding-bottom:14px}
 @media(max-width:600px){.group-overlay{padding:0}.group-panel,.group-create-panel{height:100%;max-height:100%;border-radius:0}.group-choices{max-height:none}.group-create-footer{align-items:stretch;flex-direction:column}}
+
+/* botão "Baixar versão desktop" (fica ao lado de Criar grupo) */
+.head-download{margin-left:auto;display:inline-flex;align-items:center;gap:7px;padding:8px 14px;border-radius:12px;border:1px solid var(--line);
+  background:var(--panel2);color:var(--text);font-weight:700;white-space:nowrap;text-decoration:none}
+.head-download svg{width:16px;height:16px}
+.head-download:hover{background:var(--hover);border-color:var(--accent)}
+.head-download.busy{opacity:.6;pointer-events:none}
+html.is-desktop .head-download{display:none}
+html.is-desktop .head-create-group{margin-left:auto}
