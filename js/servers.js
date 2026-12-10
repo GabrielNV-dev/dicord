@@ -8,10 +8,11 @@
    servers/{id}/channels/{cid}/calls/main/*    sala do canal de voz (ver groupcall.js)
    servers/{id}/joins/{uid}                    "ticket" de quem entrou por convite
    invites/{codigo}                            { serverId, serverName }  → abre o convite
+   explore/{id}                                vitrine dos servidores públicos (o dono mantém)
    ========================================================== */
 import { db } from "./firebase.js";
 import {
-  collection, doc, setDoc, updateDoc, deleteDoc, getDoc, addDoc, onSnapshot, query, where, orderBy,
+  collection, doc, setDoc, updateDoc, deleteDoc, getDoc, getDocs, addDoc, limit, onSnapshot, query, where, orderBy,
   limitToLast, documentId, serverTimestamp, arrayUnion, arrayRemove, deleteField
 } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
 import { $, toast, avatar, safeImage, hhmm, dayLabel, confirmTap } from "./utils.js";
@@ -101,6 +102,21 @@ const textInput = (value, max, placeholder = "") => {
 const actions = (...btns) => { const d = el("div", "srv-actions"); d.append(...btns); return d; };
 const btn = (text, cls, fn) => { const b = el("button", cls || "", text); b.type = "button"; if (fn) b.onclick = () => fn(b); return b; };
 
+// caixa "deixar público" + descrição que aparece na vitrine
+function publicToggle(isPublic, description) {
+  const wrap = el("div", "srv-pub");
+  const lab = el("label", "check");
+  const box = el("input"); box.type = "checkbox"; box.checked = !!isPublic;
+  lab.append(box, el("span", "", "Servidor público: aparece em Explorar e qualquer pessoa entra sem convite"));
+  const desc = el("textarea"); desc.maxLength = 200; desc.rows = 2; desc.value = description || "";
+  desc.placeholder = "Conte em uma frase do que é o servidor (aparece em Explorar)";
+  const descField = field("Descrição", desc);
+  const paint = () => descField.classList.toggle("hidden", !box.checked);
+  box.onchange = paint; paint();
+  wrap.append(lab, descField);
+  return { el: wrap, get public() { return box.checked; }, get description() { return desc.value.trim(); } };
+}
+
 function iconPicker(initial) {
   let value = safeImage(initial) ? initial : "";
   const wrap = el("label", "srv-icon-pick"), input = el("input");
@@ -148,7 +164,8 @@ function openCreateServer() {
     };
     list.append(row("own", true), el("h4", "", "Começar de um molde"), ...["games", "friends", "study", "club"].map(k => row(k)));
     const join = el("div", "srv-join");
-    join.append(el("b", "", "Já tem um convite?"), btn("Entrar em um servidor", "", () => { close(); openJoin(); }));
+    join.append(el("b", "", "Já tem um convite?"), btn("Entrar em um servidor", "", () => { close(); openJoin(); }),
+      btn("Ou explore servidores públicos", "link srv-regen", () => { close(); openExplore(); }));
     card.append(list, join);
   });
 }
@@ -160,7 +177,9 @@ function openPersonalize(key) {
     const name = textInput(`Servidor de ${state.me.username}`, 40);
     card.append(closeBtn(close), h2("Personalize o seu servidor"),
       sub("Deixe seu novo servidor com a sua cara dando um nome e um ícone a ele. Se quiser, é possível mudar depois."),
-      picker.el, field("Nome do servidor *", name),
+      picker.el, field("Nome do servidor *", name));
+    const pub = publicToggle(false, "");
+    card.append(pub.el,
       el("p", "srv-fine", "Ao criar um servidor, você concorda em manter um ambiente respeitoso para todos."));
     const create = btn("Criar", "primary", async b => {
       const n = name.value.trim();
@@ -169,7 +188,7 @@ function openPersonalize(key) {
       try {
         // se o banco não responder (rede bloqueada, regras fora do ar), não fica travado em "Criando…"
         await Promise.race([
-          createServer(n, picker.value, TEMPLATES[key]),
+          createServer(n, picker.value, TEMPLATES[key], pub.public, pub.description),
           new Promise((_, rej) => setTimeout(() => rej(Object.assign(new Error("tempo esgotado"), { code: "timeout" })), 15000))
         ]);
         close();
@@ -190,7 +209,7 @@ function openPersonalize(key) {
   });
 }
 
-async function createServer(name, icon, tpl) {
+async function createServer(name, icon, tpl, isPublic = false, description = "") {
   const id = doc(collection(db, "servers")).id, code = inviteCode(), me = state.me;
   const channels = [
     ...tpl.text.map(n => ({ id: rid(), name: slug(n), type: "text" })),
@@ -198,7 +217,7 @@ async function createServer(name, icon, tpl) {
   ];
   await setDoc(doc(db, "servers", id), {
     name, owner: me.uid, members: [me.uid], memberNames: { [me.uid]: me.username },
-    icon: icon || "", channels, inviteCode: code, createdAt: serverTimestamp()
+    icon: icon || "", channels, inviteCode: code, public: !!isPublic, description, createdAt: serverTimestamp()
   });
   await setDoc(doc(db, "invites", code), { serverId: id, serverName: name, createdAt: serverTimestamp() });
   pendingOpen = id;
@@ -253,6 +272,9 @@ async function joinServer(serverId, code) {
   const me = state.me;
   await setDoc(doc(db, "servers", serverId, "joins", me.uid), { code, createdAt: serverTimestamp() });
   await updateDoc(doc(db, "servers", serverId), { members: arrayUnion(me.uid), [`memberNames.${me.uid}`]: me.username });
+  getDoc(doc(db, "servers", serverId))
+    .then(snap => updateDoc(doc(db, "explore", serverId), { count: (snap.data()?.members || []).length }))
+    .catch(() => { /* servidor privado: não está na vitrine */ });
   pendingOpen = serverId;
   tryPendingOpen();
   sfx("join");
@@ -301,13 +323,14 @@ function openEditServer() {
     const picker = iconPicker(s.icon), name = textInput(s.name, 40);
     card.append(closeBtn(close), h2("Editar servidor"), picker.el);
     if (picker.value) card.append(btn("Remover ícone", "link srv-regen", () => picker.clear()));
-    card.append(field("Nome do servidor *", name));
+    const pub = publicToggle(s.public, s.description);
+    card.append(field("Nome do servidor *", name), pub.el);
     const save = btn("Salvar", "primary", async b => {
       const n = name.value.trim();
       if (!n) return toast("Dê um nome ao servidor.");
       b.disabled = true;
       try {
-        await updateDoc(doc(db, "servers", s.id), { name: n, icon: picker.value });
+        await updateDoc(doc(db, "servers", s.id), { name: n, icon: picker.value, public: pub.public, description: pub.description });
         await setDoc(doc(db, "invites", s.inviteCode), { serverId: s.id, serverName: n, createdAt: serverTimestamp() }).catch(console.warn);
         close();
       } catch (e) { console.error(e); b.disabled = false; toast("Não foi possível salvar."); }
@@ -323,17 +346,20 @@ function openLeave() {
   modal((card, close) => {
     card.append(closeBtn(close), h2(owner ? `Excluir ${s.name}` : `Sair de ${s.name}`),
       sub(owner ? "Isso apaga o servidor para todos os membros e não pode ser desfeito."
-                : "Você deixa de ver os canais. Para voltar, vai precisar de um novo convite."));
+                : s.public ? "Você deixa de ver os canais. Dá para voltar depois por Explorar."
+                           : "Você deixa de ver os canais. Para voltar, vai precisar de um novo convite."));
     const go = btn(owner ? "Excluir servidor" : "Sair do servidor", "danger", async b => {
       b.disabled = true;
       try {
         if (voiceRoom()?.serverId === s.id) await leaveGroupCall();
         if (owner) {
+          await deleteDoc(doc(db, "explore", s.id)).catch(console.warn);
           await deleteDoc(doc(db, "invites", s.inviteCode)).catch(console.warn);
           await deleteDoc(doc(db, "servers", s.id));
         } else {
           await updateDoc(doc(db, "servers", s.id), { members: arrayRemove(state.me.uid), [`memberNames.${state.me.uid}`]: deleteField() });
           deleteDoc(doc(db, "servers", s.id, "joins", state.me.uid)).catch(console.warn);
+          if (s.public) updateDoc(doc(db, "explore", s.id), { count: s.members.length - 1 }).catch(() => {});
         }
         close();
       } catch (e) { console.error(e); b.disabled = false; toast("Não foi possível concluir."); }
@@ -397,6 +423,75 @@ function paintServerIcon(node, s) {
   node.textContent = ac;
   node.style.background = colorOf(s.name);
   node.dataset.len = String(ac.length);
+}
+
+/* ---------- explorar servidores públicos ---------- */
+function openExplore() {
+  modal((card, close) => {
+    card.classList.add("srv-explore");
+    const search = textInput("", 60, "Buscar servidor pelo nome ou descrição");
+    search.type = "search";
+    const grid = el("div", "srv-grid"), info = el("p", "srv-sub", "Carregando…");
+    card.append(closeBtn(close), h2("Explorar servidores"),
+      sub("Servidores que os donos deixaram públicos. Entre em qualquer um, sem precisar de convite."),
+      search, info, grid);
+    let list = [];
+    const paint = () => {
+      const q = search.value.trim().toLowerCase();
+      const shown = list.filter(x => !q || (x.name + " " + (x.description || "")).toLowerCase().includes(q));
+      grid.replaceChildren();
+      info.textContent = !list.length ? "Ainda não há servidores públicos. Deixe o seu público em Editar servidor!"
+        : !shown.length ? "Nenhum servidor com esse nome." : "";
+      for (const x of shown) {
+        const c = el("article", "srv-ex");
+        const av = el("span", "avatar srv-av"); paintServerIcon(av, x);
+        const head = el("div", "srv-ex-head"); head.append(av, el("b", "", x.name));
+        const full = x.count >= MAX_MEMBERS, mine = servers.some(s => s.id === x.id);
+        const go = mine ? btn("Abrir", "", () => { close(); openServer(x.id); })
+          : btn(full ? "Lotado" : "Entrar", "primary", async b => {
+            b.disabled = true; b.textContent = "Entrando…";
+            try { await joinServer(x.id, x.inviteCode); close(); }
+            catch (e) {
+              console.error(e); b.disabled = false; b.textContent = "Entrar";
+              toast("Não deu para entrar: o servidor pode ter lotado ou deixado de ser público.");
+            }
+          });
+        if (full && !mine) go.disabled = true;
+        const foot = el("div", "srv-ex-foot");
+        foot.append(el("small", "", `${x.count} ${x.count === 1 ? "membro" : "membros"}`), go);
+        c.append(head, el("p", "", x.description || "Sem descrição."), foot);
+        grid.append(c);
+      }
+    };
+    search.oninput = paint;
+    getDocs(query(collection(db, "explore"), orderBy("count", "desc"), limit(60)))
+      .then(snap => { list = snap.docs.map(d => ({ id: d.id, ...d.data() })); paint(); })
+      .catch(e => {
+        console.error("Explorar:", e);
+        info.textContent = e?.code === "permission-denied"
+          ? "Sem permissão. Publique o firestore.rules novo no Firebase Console."
+          : "Não foi possível carregar os servidores agora.";
+      });
+    search.focus();
+  });
+}
+
+// o dono mantém a vitrine em dia: nome, ícone, descrição, convite e número de membros
+const synced = new Map();
+function syncExplore() {
+  for (const s of servers) {
+    if (s.owner !== state.me?.uid) continue;
+    const data = s.public ? {
+      name: s.name, icon: s.icon || "", description: s.description || "", inviteCode: s.inviteCode,
+      count: (s.members || []).length, ownerName: s.memberNames?.[s.owner] || ""
+    } : null;
+    const key = JSON.stringify(data);
+    if (synced.get(s.id) === key) continue;
+    synced.set(s.id, key);
+    const ref = doc(db, "explore", s.id);
+    (data ? setDoc(ref, { ...data, updatedAt: serverTimestamp() }) : deleteDoc(ref))
+      .catch(e => { synced.delete(s.id); console.warn("Explorar:", e); });
+  }
 }
 
 function renderRail() {
@@ -710,6 +805,7 @@ export const showServer = id => openServer(id);
 
 export function initServers() {
   $("add-server").onclick = openCreateServer;
+  $("explore-servers").onclick = openExplore;
   $("srv-menu-btn").onclick = e => { e.stopPropagation(); toggleMenu(); };
   $("srv-invite-btn").onclick = openInvite;
   $("srv-back").onclick = () => $("app").classList.remove("chatting");
@@ -750,6 +846,7 @@ export function startServers() {
     servers = snap.docs.map(d => ({ id: d.id, ...d.data({ serverTimestamps: "estimate" }) }))
       .sort((a, b) => (ms(a.createdAt) ?? Infinity) - (ms(b.createdAt) ?? Infinity));
     renderRail();
+    syncExplore();
     if (activeId) {
       const s = current();
       if (!s) {                                       // fui removido ou o servidor foi excluído
@@ -783,7 +880,7 @@ export function stopServers() {
   unsubServers = null;
   clearInterval(tick);
   exitServerMode();
-  servers = []; users.clear(); pendingOpen = null;
+  servers = []; users.clear(); pendingOpen = null; synced.clear();
   $("server-list").replaceChildren();
   $("server-sep").classList.add("hidden");
   $("app").classList.remove("in-server");

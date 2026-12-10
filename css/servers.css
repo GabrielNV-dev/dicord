@@ -140,3 +140,21 @@
   .sm{padding-left:10px;gap:10px}
   .sm-left,.sm-left .avatar{width:36px}.sm-left .avatar{height:36px}
 }
+
+/* servidor público (criar/editar) */
+.srv-pub{margin-top:12px;text-align:left}
+.srv-pub label.check{display:flex;align-items:flex-start;gap:10px;margin:0;color:var(--text);font-size:14px;cursor:pointer}
+.srv-pub label.check input{flex:none;margin-top:2px}
+.srv-pub textarea{width:100%;resize:vertical;padding:10px 12px;border:1px solid var(--line);border-radius:9px;background:var(--bg);color:var(--text);font:inherit}
+
+/* Explorar servidores */
+.srv-modal .srv-card.srv-explore{max-width:760px;width:100%}
+.srv-explore input[type=search]{margin:4px 0 12px}
+.srv-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:12px}
+.srv-ex{display:flex;flex-direction:column;gap:10px;padding:14px;border:1px solid var(--line);border-radius:12px;background:var(--panel2)}
+.srv-ex-head{display:flex;align-items:center;gap:10px;min-width:0}
+.srv-ex-head .srv-av{width:42px;height:42px;border-radius:12px}
+.srv-ex-head b{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.srv-ex p{margin:0;flex:1;color:var(--muted);font-size:13px;line-height:1.4;overflow-wrap:anywhere}
+.srv-ex-foot{display:flex;align-items:center;justify-content:space-between;gap:8px}
+.srv-ex-foot small{color:var(--muted)}
