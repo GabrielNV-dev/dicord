@@ -8,7 +8,8 @@ import { CATS, TIERS, evaluate, bestOf, badgeById, pinOwner, isOwner, ownerTag }
 import { loadStats, ctxOf } from "./stats.js";
 import { mountFx, FX_FRAMES } from "./frames-fx.js";
 import { applyTextStyle } from "./profile-style.js";
-import { applyAnim } from "./profile-anim.js";
+import { applyAnim, avAnimOf, bgAnimOf, bnAnimOf, enterOf, particlesOf } from "./profile-anim.js";
+import { fontOf, fxOf, nameColorOf } from "./profile-style.js";
 
 export const BANNER_COLORS = ["#5865f2", "#3ba55d", "#eb459e", "#f0b232", "#ed4245", "#1abc9c", "#9b59b6", "#80848e"];
 const HEX = /^#[0-9a-f]{6}$/i;
@@ -34,6 +35,37 @@ export const CSTYLES = [
 ];
 export const frameOf = v => FRAMES.some(f => f.id === v) ? v : "none";
 export const cstyleOf = v => CSTYLES.some(c => c.id === v) ? v : "default";
+
+/* ---------- dois estilos de perfil ----------
+   O estilo 1 fica nos campos de sempre do usuário; o estilo 2 fica em user.style2.
+   Só o visual muda entre eles (cores, borda, fontes, animações); foto, imagem do banner
+   e textos são os mesmos. Tudo passa pelas listas fixas antes de ser usado. */
+export const LOOK_KEYS = ["banner", "accent", "frame", "cardStyle", "nameFont", "bodyFont", "nameFx", "nameColor",
+  "avAnim", "bgAnim", "bnAnim", "enter", "particles"];
+export const cleanLook = (l = {}) => ({
+  banner: bannerOf(l.banner), accent: accentOf(l.accent), frame: frameOf(l.frame), cardStyle: cstyleOf(l.cardStyle),
+  nameFont: fontOf(l.nameFont), bodyFont: fontOf(l.bodyFont), nameFx: fxOf(l.nameFx), nameColor: nameColorOf(l.nameColor),
+  avAnim: avAnimOf(l.avAnim), bgAnim: bgAnimOf(l.bgAnim), bnAnim: bnAnimOf(l.bnAnim), enter: enterOf(l.enter), particles: particlesOf(l.particles)
+});
+export const hasStyle2 = u => !!u?.style2 && typeof u.style2 === "object" && !Array.isArray(u.style2);
+/** O usuário visto com o estilo n (0 = principal, 1 = segundo). */
+export const withStyle = (u, n) => n === 1 && hasStyle2(u) ? { ...u, ...cleanLook(u.style2) } : u;
+
+/** Botõezinhos "Estilo 1 · Estilo 2" para quem está vendo o perfil. */
+export function styleSwitch(active, onPick) {
+  const box = el("div", "style-switch");
+  box.setAttribute("role", "tablist");
+  box.setAttribute("aria-label", "Estilo do perfil");
+  ["Estilo 1", "Estilo 2"].forEach((label, i) => {
+    const b = el("button", i === active ? "on" : "", label);
+    b.type = "button";
+    b.setAttribute("role", "tab");
+    b.setAttribute("aria-selected", String(i === active));
+    b.onclick = e => { e.stopPropagation(); if (i !== active) onPick(i); };
+    box.append(b);
+  });
+  return box;
+}
 
 /** Aplica borda + estilo num elemento. live = com efeitos animados (canvas);
  *  outside = o efeito também sai para fora da borda (janela de perfil). */
@@ -116,7 +148,10 @@ export function medal(b, { size = "", locked = false } = {}) {
    p = { uid, name, user, kind (bolinha), sub (texto abaixo do nome), stats?, bannerImg?, flat? }
    Se stats não vier, busca no banco. */
 export function renderCard(card, p) {
-  const u = p.user || {};
+  const raw = p.user || {};
+  const two = hasStyle2(raw) && !p.noSwitch;
+  if (!two) card._style = 0;
+  const u = withStyle(raw, card._style || 0);
   const mine = p.uid === state.me?.uid;
   card.className = "pcard" + (p.flat ? " flat" : "");
   card.style.setProperty("--acc", accentOf(u.accent));
@@ -142,6 +177,7 @@ export function renderCard(card, p) {
   const sub = el("span", "pcard-sub", p.sub || "");
   const badgeRow = el("div", "pcard-badges");
   body.append(wrap, name, sub, badgeRow);
+  if (two) body.append(styleSwitch(card._style || 0, i => { card._style = i; renderCard(card, { ...p, enter: true }); }));
 
   body.append(el("p", "pcard-about", u.about || ""));
 

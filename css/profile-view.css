@@ -55,3 +55,14 @@ button.pv-row:hover{background:var(--hover)}
   .pv-main{flex:none;min-height:240px}
   button.pv-close{top:18px;right:18px;background:rgba(0,0,0,.5);color:#fff}
 }
+
+/* Alternar entre os dois estilos de perfil (janela, cartão e editor) */
+.style-switch{display:inline-flex;gap:2px;padding:3px;border-radius:10px;background:var(--bg);border:1px solid var(--line)}
+.style-switch button{padding:5px 12px;border-radius:7px;background:transparent;color:var(--muted);font-size:13px;font-weight:600}
+.style-switch button:hover{background:var(--hover);color:var(--text)}
+.style-switch button.on{background:var(--acc,var(--accent));color:#fff}
+.pv-styles{margin-top:12px}
+.pcard-body>.style-switch{margin-top:8px}
+.pf-stylebar{position:sticky;top:-20px;z-index:3;display:flex;flex-wrap:wrap;align-items:center;gap:6px 12px;margin:-4px 0 12px;padding:8px 0 10px;background:var(--panel);border-bottom:1px solid var(--line)}
+.pf-stylebar .hint{flex-basis:100%}
+.pf-stylebar #pf-style-del{color:var(--danger)}

@@ -5,7 +5,7 @@ import { doc, getDoc, setDoc, deleteDoc, serverTimestamp }
   from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
 import { $, avatar, safeImage, openModal, closeModal, toast, btn, confirmTap, empty } from "./utils.js";
 import { state } from "./state.js";
-import { accentOf, paintBanner, bannerImgOf, avatarGifOf, paintAvatarGif, medal, openBadges, safeLink, applyLook } from "./profile-card.js";
+import { accentOf, paintBanner, bannerImgOf, avatarGifOf, paintAvatarGif, medal, openBadges, safeLink, applyLook, withStyle, hasStyle2, styleSwitch } from "./profile-card.js";
 import { evaluate, bestOf, badgeById, pinOwner, isOwner, ownerTag } from "./badges.js";
 import { loadStats, ctxOf } from "./stats.js";
 import { friendList, friendInfo, requestWith, sendRequest, acceptRequest, renderLists } from "./friends.js";
@@ -16,7 +16,7 @@ import { startCall } from "./call.js";
 import { prefs } from "./notify.js";
 import { sfx } from "./sound.js";
 
-let cur = null;          // { uid, name, user, tab, mutual }
+let cur = null;          // { uid, name, user, tab, mutual, style }
 let noteTimer = null, pendingNote = null;
 
 const el = (tag, cls, text) => { const n = document.createElement(tag); if (cls) n.className = cls; if (text !== undefined) n.textContent = text; return n; };
@@ -29,7 +29,7 @@ const noteRef = uid => doc(db, "users", state.me.uid, "notes", uid);
 export async function openProfile({ uid, name, user }) {
   flushNote();
   const known = uid === state.me.uid ? { ...state.me, createdAt: undefined } : (friendInfo(uid)?.user || user);
-  const p = cur = { uid, name, user: known || {}, tab: "activity", mutual: null };
+  const p = cur = { uid, name, user: known || {}, tab: "activity", mutual: null, style: 0 };
   hideMenu();
   paintAll();
   loadNote(p);
@@ -52,7 +52,9 @@ function paintAll() {
 
 /* ---------- topo: banner, foto, nome e insígnias ---------- */
 function paintHead() {
-  const p = cur, u = p.user;
+  const p = cur;
+  if (!hasStyle2(p.user)) p.style = 0;
+  const u = withStyle(p.user, p.style);
   const hasData = Object.keys(u).length > 0;     // a entrada só toca quando o perfil já tem dados
   $("pview").style.setProperty("--acc", accentOf(u.accent));
   applyLook($("pview").querySelector(".pv-win"), u, { live: true, outside: true, enter: !p.entered && hasData });
@@ -70,6 +72,11 @@ function paintHead() {
   if (isOwner(p.uid)) $("pv-name").append(" ", ownerTag());
   $("pv-user").textContent = u.usernameLower || p.name.toLowerCase();
   $("pv-pron").textContent = u.pronouns || "";
+  // se a pessoa tem dois estilos, quem vê pode alternar entre eles
+  const sw = $("pv-styles");
+  if (hasStyle2(p.user)) sw.replaceChildren(styleSwitch(p.style, i => { p.style = i; p.entered = false; paintHead(); }));
+  else sw.replaceChildren();
+  sw.classList.toggle("hidden", !hasStyle2(p.user));
 
   const box = $("pv-badges");
   box.classList.add("hidden");
@@ -315,8 +322,10 @@ export function initProfileView() {
     if (!open() || e.detail !== cur.uid) return;
     const u = friendInfo(cur.uid)?.user;
     if (!u) return;
+    const before = JSON.stringify(cur.user.style2 || null);
     cur.user = u;
-    paintDot();
+    if (before !== JSON.stringify(u.style2 || null)) paintHead();   // a pessoa criou/mudou/tirou o estilo 2
+    else paintDot();
     if (cur.tab === "activity") paintTabs();
   });
   document.addEventListener("requestschange", () => {

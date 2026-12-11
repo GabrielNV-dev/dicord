@@ -1,6 +1,6 @@
 // Perfil (foto, recado, preferências) e presença (online / visto por último).
 import { db } from "./firebase.js";
-import { doc, onSnapshot, updateDoc, setDoc, deleteDoc, serverTimestamp }
+import { doc, onSnapshot, updateDoc, setDoc, deleteDoc, deleteField, serverTimestamp }
   from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
 import { $, avatar, toast, hhmm, dayLabel, openModal, closeModal } from "./utils.js";
 import { state } from "./state.js";
@@ -9,7 +9,7 @@ import { avatarUpload, bannerImage } from "./media.js";
 import { FONTS, NAME_FX, fontOf, fxOf, nameColorOf, loadFont } from "./profile-style.js";
 import { systemReduced, forced, setForced } from "./motion.js";
 import { AV_ANIMS, BG_ANIMS, BN_ANIMS, ENTERS, PARTICLES, avAnimOf, bgAnimOf, bnAnimOf, enterOf, particlesOf, applyAnim, replayEnter } from "./profile-anim.js";
-import { BANNER_COLORS, bannerOf, accentOf, renderCard, bannerImgOf, rememberBanner, avatarGifOf, rememberAvatar, paintAvatarGif, normalizeLink, medal, openBadges, FRAMES, CSTYLES, frameOf, cstyleOf, applyLook } from "./profile-card.js";
+import { BANNER_COLORS, bannerOf, accentOf, renderCard, bannerImgOf, rememberBanner, avatarGifOf, rememberAvatar, paintAvatarGif, normalizeLink, medal, openBadges, FRAMES, CSTYLES, frameOf, cstyleOf, applyLook, LOOK_KEYS, cleanLook, hasStyle2 } from "./profile-card.js";
 import { evaluate, badgeById } from "./badges.js";
 import { ctxOf } from "./stats.js";
 import { soundPrefs, sfx, startLoop, stopLoop, isLooping } from "./sound.js";
@@ -22,8 +22,42 @@ let timer = null, unsubMe = null;
 // rascunho do editor: img = imagem/GIF do banner ("" = sem imagem); imgChanged = precisa gravar
 let draft = { photo: "", banner: "#5865f2", accent: "#8b6cff", img: "", imgChanged: false, showcase: [], frame: "none", cardStyle: "default",
   avatarGif: "", avatarChanged: false, nameFont: "default", bodyFont: "default", nameFx: "none", nameColor: "",
-  avAnim: "none", bgAnim: "none", bnAnim: "none", enter: "none", particles: "none" };
+  avAnim: "none", bgAnim: "none", bnAnim: "none", enter: "none", particles: "none",
+  looks: [null, null], active: 0 };   // looks = os dois estilos; os campos acima são sempre o estilo aberto agora
 let refreshSwatches = [];
+
+// troca qual estilo está sendo editado (guarda o atual antes)
+const lookOfDraft = () => Object.fromEntries(LOOK_KEYS.map(k => [k, draft[k]]));
+function editStyle(i) {
+  draft.looks[draft.active] = lookOfDraft();
+  if (!draft.looks[i]) {                         // criando o estilo 2: começa como cópia do 1
+    draft.looks[i] = { ...draft.looks[0] };
+    toast("Estilo 2 criado a partir do estilo 1. Mude o que quiser!", 3000);
+  }
+  draft.active = i;
+  Object.assign(draft, draft.looks[i]);
+  paintPreview();
+  replayEnter($("pf-preview"), draft.enter);
+}
+function removeStyle2() {
+  draft.looks[draft.active] = lookOfDraft();
+  draft.looks[1] = null;
+  draft.active = 0;
+  Object.assign(draft, draft.looks[0]);
+  paintPreview();
+}
+function paintStyleBar() {
+  const box = $("pf-styles"), has2 = !!draft.looks[1];
+  const tab = (label, i) => {
+    const b = document.createElement("button");
+    b.type = "button"; b.textContent = label; b.className = draft.active === i ? "on" : "";
+    b.setAttribute("role", "tab"); b.setAttribute("aria-selected", String(draft.active === i));
+    b.onclick = () => { if (draft.active !== i) editStyle(i); };
+    return b;
+  };
+  box.replaceChildren(tab("Estilo 1", 0), tab(has2 ? "Estilo 2" : "+ Criar estilo 2", 1));
+  $("pf-style-del").classList.toggle("hidden", !has2);
+}
 
 const mine = () => doc(db, "users", state.me.uid);
 const beat = (online = true) => {
@@ -88,10 +122,11 @@ function draftUser() {
 function paintPreview() {
   const me = state.me, status = $("pf-status").value, u = draftUser();
   renderCard($("pf-preview"), { uid: me.uid, name: me.username, user: u, kind: dotKind(status), sub: u.statusText || STATUS[status],
-    since: me.since, stats: { s: me.stats || {}, rating: me.rating }, bannerImg: draft.img, avatarGif: draft.avatarGif });
+    since: me.since, stats: { s: me.stats || {}, rating: me.rating }, bannerImg: draft.img, avatarGif: draft.avatarGif, noSwitch: true });
   $("pf-count").textContent = $("pf-about").value.length + "/190";
   $("pf-bn-clear").classList.toggle("hidden", !draft.img);
   refreshSwatches.forEach(f => f());
+  paintStyleBar();
   paintLookPickers();
   paintTextPickers();
   paintAnimPickers();
@@ -274,6 +309,7 @@ export function startSocial() {
       hasAvatarGif: !!d.hasAvatarGif, avatarAt: d.avatarAt || 0,
       nameFont: fontOf(d.nameFont), bodyFont: fontOf(d.bodyFont), nameFx: fxOf(d.nameFx), nameColor: nameColorOf(d.nameColor),
       avAnim: avAnimOf(d.avAnim), bgAnim: bgAnimOf(d.bgAnim), bnAnim: bnAnimOf(d.bnAnim), enter: enterOf(d.enter), particles: particlesOf(d.particles),
+      style2: hasStyle2(d) ? cleanLook(d.style2) : null,
       profileLoaded: true,
       since: d.createdAt?.toDate?.() || null, receipts: d.receipts !== false, status: STATUS[d.status] ? d.status : "online"
     });
@@ -316,7 +352,8 @@ export function initSocial() {
     draft = { photo: me.photo || "", banner: bannerOf(me.banner), accent: accentOf(me.accent), img: "", imgChanged: false, showcase: [...(me.showcase || [])],
       frame: frameOf(me.frame), cardStyle: cstyleOf(me.cardStyle),
       avatarGif: "", avatarChanged: false, nameFont: fontOf(me.nameFont), bodyFont: fontOf(me.bodyFont), nameFx: fxOf(me.nameFx), nameColor: nameColorOf(me.nameColor),
-      avAnim: avAnimOf(me.avAnim), bgAnim: bgAnimOf(me.bgAnim), bnAnim: bnAnimOf(me.bnAnim), enter: enterOf(me.enter), particles: particlesOf(me.particles) };
+      avAnim: avAnimOf(me.avAnim), bgAnim: bgAnimOf(me.bgAnim), bnAnim: bnAnimOf(me.bnAnim), enter: enterOf(me.enter), particles: particlesOf(me.particles), looks: [null, null], active: 0 };
+    draft.looks = [lookOfDraft(), me.style2 ? cleanLook(me.style2) : null];
     $("pf-about").value = me.about || "";
     $("pf-text").value = me.statusText || "";
     $("pf-pron").value = me.pronouns || "";
@@ -338,6 +375,7 @@ export function initSocial() {
   $("pf-motion-on").onclick = () => { setForced(true); toast("Animações ligadas. Reabra o cartão para ver as partículas.", 3500); paintPreview(); };
   $("pf-replay").onclick = () => replayEnter($("pf-preview"), draft.enter);
   $("pf-nc-clear").onclick = () => { draft.nameColor = ""; paintPreview(); };
+  $("pf-style-del").onclick = removeStyle2;
   swatches($("pf-ncolors"), ACCENTS, () => draft.nameColor, c => { draft.nameColor = c; }, "Cor do nome");
   $("pf-file").onchange = async e => {
     const f = e.target.files[0];
@@ -374,11 +412,11 @@ export function initSocial() {
     save.disabled = true;
     try {
       const status = $("pf-status").value, me = state.me;
+      draft.looks[draft.active] = lookOfDraft();
+      const look1 = cleanLook(draft.looks[0]);     // estilo 1 nos campos de sempre (quem tem app antigo vê esse)
       const data = {
-        photo: draft.photo, banner: draft.banner, accent: draft.accent,
-        frame: frameOf(draft.frame), cardStyle: cstyleOf(draft.cardStyle),
-        nameFont: fontOf(draft.nameFont), bodyFont: fontOf(draft.bodyFont), nameFx: fxOf(draft.nameFx), nameColor: nameColorOf(draft.nameColor),
-        avAnim: avAnimOf(draft.avAnim), bgAnim: bgAnimOf(draft.bgAnim), bnAnim: bnAnimOf(draft.bnAnim), enter: enterOf(draft.enter), particles: particlesOf(draft.particles),
+        photo: draft.photo, ...look1,
+        style2: draft.looks[1] ? cleanLook(draft.looks[1]) : deleteField(),
         about: val("pf-about").slice(0, 190), statusText: val("pf-text").slice(0, 60),
         pronouns: val("pf-pron").slice(0, 20), location: val("pf-loc").slice(0, 30),
         link: normalizeLink(val("pf-link")), interests: val("pf-int").slice(0, 120),

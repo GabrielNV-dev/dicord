@@ -358,6 +358,11 @@
     <div class="modal-head"><h2>Editar perfil</h2><button class="icon" type="button" data-close aria-label="Fechar"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 6 6 18M6 6l12 12"/></svg></button></div>
     <div class="pf-grid">
       <div class="pf-form">
+        <div class="pf-stylebar">
+          <div class="style-switch" id="pf-styles" role="tablist" aria-label="Qual estilo editar"></div>
+          <button type="button" class="link hidden" id="pf-style-del">Remover estilo 2</button>
+          <small class="hint">Crie dois estilos e quem abrir seu perfil pode alternar entre eles. Cores, borda, fontes e animações mudam; foto, imagem do banner e textos são os mesmos.</small>
+        </div>
         <fieldset><legend>Aparência</legend>
           <label>Foto de perfil</label>
           <div class="pf-photo-row"><button type="button" id="pf-pick">Trocar foto ou GIF</button><button type="button" class="link" id="pf-remove">Remover</button><button type="button" class="link hidden" id="pf-gif-clear">Tirar a animação</button></div>
@@ -476,6 +481,7 @@
         <span class="pv-avwrap"><span class="avatar" id="pv-av"></span><i class="dot" id="pv-dot"></i></span>
         <h2 class="pv-name" id="pv-name"></h2>
         <div class="pv-handle"><span id="pv-user"></span><small id="pv-pron"></small><span class="pv-badges hidden" id="pv-badges" title="Ver todas as insígnias"></span></div>
+        <div class="pv-styles hidden" id="pv-styles"></div>
         <div class="pv-actions"><div class="pv-actions" id="pv-actions" style="position:static;margin:0"></div><div class="pv-menu hidden" id="pv-menu" role="menu"></div></div>
         <div id="pv-info"></div>
         <section class="pv-sec" id="pv-note-sec"><h4>Nota (visível apenas para você)</h4><textarea id="pv-note" maxlength="256" aria-label="Nota sobre esta pessoa"></textarea></section>
