@@ -3,6 +3,7 @@
 // população, limite de torres, escudo e aliança ANTES de qualquer gravação.
 import { foundError } from "./gameLayout.js";
 import {
+  BUILD_SECONDS, MAX_BUILDERS, BUILDER_COST,
   TICK_MS, OFFLINE_CAP_MS, MAX_TICKS, START_GOLD, BASE_SLOTS, MAX_SLOTS, LEVELS, CENTER, expandCost,
   MAX_TOWERS, MAX_WALL, wallCost, SHIELD_MS, REPAIR_MS, ALLIANCE, MIN_DONATION,
   BUILDINGS, TROOPS, TROOP_TYPES, lotPop, isTower, BASE_INCOME } from "./gameConfig.js";
@@ -21,7 +22,7 @@ export function newIsland(name, now) {
   const slots = {};
   for (let i = 0; i < BASE_SLOTS; i++) slots[slotKey(i)] = "";
   return derive({
-    name, hq: null, tag: "", aid: "", gold: START_GOLD, goldAt: now, slotCount: BASE_SLOTS, slots, walls: 0,
+    name, jobs: {}, builders: 0, hq: null, tag: "", aid: "", gold: START_GOLD, goldAt: now, slotCount: BASE_SLOTS, slots, walls: 0,
     troops: zeroTroops(), out: zeroTroops(), shieldUntil: 0, repair: {}, wins: 0, losses: 0
   });
 }
@@ -29,25 +30,26 @@ export function newIsland(name, now) {
 /** Recalcula (no próprio objeto) produção, cofre, população e torres a partir dos prédios. */
 export function derive(isl) {
   let rate = 0, cap = CENTER.vault, popCap = CENTER.pop, towers = 0;
-  for (const id of Object.values(isl.slots)) {
+  for (const [key, id] of Object.entries(isl.slots)) {
     const b = BUILDINGS[id];
     if (!b) continue;
-    rate += b.gold || 0; cap += b.vault || 0; popCap += b.pop || 0;
     if (b.tower) towers++;
+    if (isl.jobs?.[key]) continue;          // em obra ainda não produz
+    rate += b.gold || 0; cap += b.vault || 0; popCap += b.pop || 0;
   }
   isl.rate = rate > 0 ? rate : BASE_INCOME; isl.cap = cap; isl.popCap = popCap; isl.towers = towers;
-  isl.pop = troopPop(isl.troops) + troopPop(isl.out);
+  isl.pop = troopPop(isl.troops) + troopPop(isl.out) + (isl.builders | 0);
   return isl;
 }
 
 export const unlockedTroops = isl => {
   const set = new Set();
-  for (const id of Object.values(isl.slots)) for (const t of BUILDINGS[id]?.unlocks || []) set.add(t);
+  for (const [key, id] of Object.entries(isl.slots)) if (!isl.jobs?.[key]) for (const t of BUILDINGS[id]?.unlocks || []) set.add(t);
   return set;
 };
 export const freeSlots = isl => Object.values(isl.slots).filter(v => !v).length;
 export const isShielded = (isl, now) => (isl.shieldUntil || 0) > now;
-export const towerActive = (isl, key, now) => (isl.repair?.[key] || 0) <= now;
+export const towerActive = (isl, key, now) => !isl.jobs?.[key] && (isl.repair?.[key] || 0) <= now;
 
 /** Ouro acumulado: 1 ciclo a cada 15 s; parado no limite do cofre; offline vale no máximo 20 min. */
 export function settle(isl0, now) {
@@ -61,7 +63,7 @@ export function settle(isl0, now) {
     if (isl.gold < isl.cap) isl.gold = Math.min(isl.cap, isl.gold + isl.rate * ticks);
   }
   if (isl.gold > isl.cap) isl.gold = isl.cap;
-  return isl;
+  return finishJobs(isl, now);
 }
 
 /** Quanto falta para o próximo ciclo de ouro, em ms (só para mostrar na tela). */
@@ -82,6 +84,7 @@ export function build(isl0, key, type, now) {
   if (isl.gold < b.cost) fail("Ouro insuficiente.");
   isl.gold -= b.cost;
   isl.slots[key] = type;
+  isl.jobs[key] = { left: BUILD_SECONDS[type] * 1000, n: freeBuilders(isl) > 0 ? 1 : 0, at: now };
   return derive(isl);
 }
 
@@ -91,6 +94,7 @@ export function demolish(isl0, key, now) {
   if (!id) fail("Não há nada para demolir aqui.");
   isl.slots[key] = "";
   delete isl.repair[key];
+  delete isl.jobs[key];
   derive(isl);
   if (isl.pop > isl.popCap) fail("Não dá para demolir: as tropas ficariam sem moradia. Reduza o exército antes.");
   if (isl.gold > isl.cap) fail("Não dá para demolir: o cofre ficaria menor que o seu ouro. Gaste ouro antes.");
@@ -232,3 +236,45 @@ export function powerOf(troops) {
 
 export function cleanTag(s) { return String(s || "").toLowerCase().replace(/[^a-z0-9]/g, "").slice(0, 5); }
 export function cleanAllianceName(s) { return String(s || "").trim().replace(/\s+/g, " ").slice(0, 24); }
+
+// ---------- construtores e obras ----------
+export const totalBuilders = isl => 1 + (isl.builders | 0);
+export const freeBuilders = isl => totalBuilders(isl) - Object.values(isl.jobs || {}).reduce((s, j) => s + j.n, 0);
+export const jobEnd = j => (j.n ? j.at + j.left / j.n : Infinity);
+export const jobLeft = (j, now) => Math.max(0, j.left - Math.max(0, now - j.at) * j.n);
+
+/** Conclui as obras prontas; quem ficou livre vai para uma obra parada. */
+function finishJobs(isl, now) {
+  isl.jobs ||= {};
+  for (;;) {
+    const [key, job] = Object.entries(isl.jobs).sort((a, b) => jobEnd(a[1]) - jobEnd(b[1]))[0] || [];
+    if (!job || jobEnd(job) > now) return derive(isl);
+    delete isl.jobs[key];
+    const next = Object.values(isl.jobs).find(j => !j.n);
+    if (next) { next.n = job.n; next.at = Math.round(jobEnd(job)); }
+  }
+}
+
+/** Põe n construtores na obra. "all" traz todos, tirando das outras. */
+export function assign(isl0, key, n, now) {
+  const isl = settle(isl0, now), job = isl.jobs[key];
+  if (!job) fail("Essa obra já terminou.");
+  for (const j of Object.values(isl.jobs)) { j.left = Math.round(jobLeft(j, now)); j.at = now; }
+  if (n === "all") { for (const j of Object.values(isl.jobs)) j.n = 0; job.n = totalBuilders(isl); }
+  else {
+    if (n > job.n + freeBuilders(isl)) fail("Nenhum construtor livre. Tire de outra obra primeiro.");
+    job.n = Math.max(0, n | 0);
+  }
+  return isl;
+}
+
+export function hireBuilder(isl0, now) {
+  const isl = settle(isl0, now);
+  if (!Object.entries(isl.slots).some(([k, id]) => id === "college" && !isl.jobs[k])) fail("Termine uma Faculdade primeiro.");
+  if (isl.builders >= MAX_BUILDERS) fail("Você já tem o máximo de construtores.");
+  if (isl.gold < BUILDER_COST) fail("Ouro insuficiente.");
+  if (isl.pop + 1 > isl.popCap) fail("Sem vagas de população.");
+  isl.gold -= BUILDER_COST;
+  isl.builders++;
+  return derive(isl);
+}

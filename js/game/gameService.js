@@ -57,7 +57,7 @@ export function fromDoc(d) {
   const slots = {};
   for (const [k, v] of Object.entries(d.slots || {})) slots[k] = typeof v === "string" ? v : "";
   const i = {
-    name: String(d.name || ""), hq: d.hq ? { c: d.hq.c | 0, r: d.hq.r | 0 } : null, tag: String(d.tag || ""), aid: String(d.aid || ""),
+    name: String(d.name || ""), builders: Number(d.builders) | 0, jobs: structuredClone(d.jobs || {}), hq: d.hq ? { c: d.hq.c | 0, r: d.hq.r | 0 } : null, tag: String(d.tag || ""), aid: String(d.aid || ""),
     gold: Number(d.gold) || 0, goldAt: Number(d.goldAt) || 0,
     slotCount: Number(d.slotCount) || 8, slots, walls: Number(d.walls) | 0,
     troops: normTroops(d.troops), out: normTroops(d.out),
@@ -71,7 +71,7 @@ export function fromDoc(d) {
 function docOf(i) {
   G.derive(i);
   return {
-    name: i.name, hq: i.hq || null, tag: i.tag, aid: i.aid, gold: i.gold, goldAt: i.goldAt,
+    name: i.name, builders: i.builders | 0, jobs: i.jobs || {}, hq: i.hq || null, tag: i.tag, aid: i.aid, gold: i.gold, goldAt: i.goldAt,
     slotCount: i.slotCount, slots: i.slots, walls: i.walls, troops: i.troops, out: i.out,
     shieldUntil: i.shieldUntil, repair: i.repair, wins: i.wins, losses: i.losses,
     rate: i.rate, cap: i.cap, popCap: i.popCap, pop: i.pop, towers: i.towers,
@@ -199,6 +199,8 @@ function tick() {
   }
   for (const b of S.battles) if (b.attacker === uid && !b.claimed && !busy.has("c" + b.id)) { busy.add("c" + b.id); later(() => claimBattle(b.id)); }
   for (const g of S.gifts) if (!busy.has("g" + g.id)) { busy.add("g" + g.id); later(() => claimGift(g.id)); }
+  // obra pronta: grava logo, para o prédio começar a valer
+  if (S.island && Object.values(S.island.jobs).some(j => G.jobEnd(j) <= t) && !busy.has("j")) { busy.add("j"); later(() => mutate((i, n) => G.settle(i, n)).finally(() => busy.delete("j"))); }
   emit("tick");
 }
 
@@ -215,6 +217,8 @@ async function mutate(fn) {
 }
 export const build = (key, type) => mutate((i, t) => G.build(i, key, type, t));
 export const demolish = key => mutate((i, t) => G.demolish(i, key, t));
+export const assign = (key, n) => mutate((i, t) => G.assign(i, key, n, t));
+export const hireBuilder = () => mutate((i, t) => G.hireBuilder(i, t));
 export const expand = () => mutate((i, t) => G.expand(i, t));
 export const upgradeWall = () => mutate((i, t) => G.upgradeWall(i, t));
 export const recruit = (type, lots) => mutate((i, t) => G.recruit(i, type, lots, t));

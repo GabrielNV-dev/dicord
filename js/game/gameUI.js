@@ -9,7 +9,7 @@ import * as svc from "./gameService.js";
 import * as G from "./gameLogic.js";
 import {
   BUILDINGS, BUILD_ORDER, TROOPS, TROOP_TYPES, CENTER, MAX_SLOTS, MAX_TOWERS, MAX_WALL, TICK_MS,
-  expandCost, sideOf, wallCost, wallHp, ALLIANCE, TRAVEL_MS, MIN_DONATION, isTower, lotPop, BASE_INCOME, LOOT_PCT
+  expandCost, sideOf, wallCost, wallHp, ALLIANCE, TRAVEL_MS, MIN_DONATION, isTower, lotPop, BUILD_SECONDS, MAX_BUILDERS, BUILDER_COST, BASE_INCOME, LOOT_PCT
 } from "./gameConfig.js";
 
 const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
@@ -69,6 +69,9 @@ export function initGame() {
     else if (k === "b" && !dialog && !e.ctrlKey && !e.metaKey) toggleBuildMenu();
   });
   $("game-home").addEventListener("click", () => { select(""); resetView(); });
+  const wb = document.createElement("button");
+  wb.type = "button"; wb.id = "gb-workers"; wb.className = "gw-toggle"; wb.textContent = "👷 Construtores";
+  wb.onclick = openWorkers; $("game-build").prepend(wb);
   $("gb-toggle").addEventListener("click", () => toggleBuildMenu());
   $("game-panel-toggle").addEventListener("click", () => { $("game").classList.toggle("no-panel"); setTimeout(resizeWorld, 0); });
   $("game-tabs").innerHTML = TABS.map(([id, label]) => `<button type="button" class="gtab" data-tab="${id}">${label}<i class="gbadge hidden" id="gb-${id}"></i></button>`).join("");
@@ -87,7 +90,7 @@ export function initGame() {
   let lastGold = null;
   svc.onGame((_, ev, data) => {
     if (ev === "tick") {
-      tickTimers(); renderAlert(); if (!$("game").classList.contains("hidden")) renderBuildMenu();
+      tickTimers(); renderAlert(); drawWorkers(); if (!$("game").classList.contains("hidden")) renderBuildMenu();
       const p = svc.projected(); if (p) { if (lastGold != null && p.gold > lastGold && !$("game").classList.contains("hidden")) floatText("+" + fmt(p.gold - lastGold)); lastGold = p.gold; }
       return;
     }
@@ -96,7 +99,7 @@ export function initGame() {
     if (ev === "invite") { notify("Convite de aliança", `${data.fromName} convidou você para ${data.aname}.`); toast(`🤝 Convite para a aliança ${data.aname}`, 5000); }
     if (ev === "gift") toast(`💰 ${data.fromName} doou ${fmt(data.net)} de ouro para você`, 5000);
     if (ev === "reset") { close(); lastGold = null; renderAlert(); return; }
-    renderAlert(); badges();
+    renderAlert(); badges(); drawWorkers();
     if (!$("game").classList.contains("hidden")) { render(); renderTarget(); renderAvatars(); renderBuildMenu(); }
   });
 }
@@ -124,10 +127,11 @@ function slotClick(i) {
   if (placeId) {
     if (id) { toast("Esse terreno já está ocupado."); return; }
     const type = placeId;
-    run(() => svc.build(key, type), "Construído!").then(() => { const q = svc.projected(); if (!q || q.gold < BUILDINGS[type].cost || (isTower(type) && q.towers >= MAX_TOWERS)) setPlace(""); renderBuildMenu(true); });
+    run(() => svc.build(key, type), "Obra iniciada!").then(() => { const q = svc.projected(); if (!q || q.gold < BUILDINGS[type].cost || (isTower(type) && q.towers >= MAX_TOWERS)) setPlace(""); renderBuildMenu(true); });
     return;
   }
   if (!id) { pickBuilding(key); return; }
+  if (p.jobs[key]) { openWorkers(); return; }
   const b = BUILDINGS[id], rep = isTower(id) && !G.towerActive(p, key, svc.now());
   showDialog(`<h3>${b.icon} ${esc(b.name)}</h3><p class="g-hint">${esc(b.desc)}${rep ? " · em reparo" : ""}</p><div class="g-row"><button type="button" data-x>Fechar</button><button type="button" class="danger" data-del>Demolir (sem reembolso)</button></div>`, d => {
     d.querySelector("[data-del]").onclick = () => { closeDialog(); run(() => svc.demolish(key), "Prédio demolido"); };
@@ -139,6 +143,27 @@ function chooseHex(c, r) {
     d.querySelector("[data-ok]").onclick = () => { closeDialog(); run(() => svc.chooseHq(c, r), "Base fundada! Toque num + para a primeira construção."); };
   });
   hexPick = { c, r };
+}
+
+let workersBox = null, workersSig = "";
+function openWorkers() {
+  showDialog("", d => { workersBox = d; workersSig = ""; drawWorkers(); });
+}
+function drawWorkers() {
+  const p = svc.projected();
+  if (!p || !workersBox?.isConnected) return;
+  const jobs = Object.entries(p.jobs), free = G.freeBuilders(p), college = G.unlockedTroops && Object.entries(p.slots).some(([k, id]) => id === "college" && !p.jobs[k]);
+  const sig = JSON.stringify([jobs.map(([k, j]) => [k, j.n, j.at]), p.builders, free, college]);
+  if (sig === workersSig) return;
+  workersSig = sig;
+  const rows = jobs.map(([k, j]) => `<div class="g-line">${BUILDINGS[p.slots[k]].icon} <b>${esc(BUILDINGS[p.slots[k]].name)}</b> · ${j.n ? `<b data-cd="${G.jobEnd(j)}"></b>` : "parada"}
+    <button type="button" data-job="${k}" data-n="${j.n - 1}" ${j.n ? "" : "disabled"}>−</button> 👷 ${j.n} <button type="button" data-job="${k}" data-n="${j.n + 1}" ${free ? "" : "disabled"}>+</button>
+    <button type="button" data-job="${k}" data-n="all">Todos aqui</button></div>`).join("");
+  const hire = p.builders >= MAX_BUILDERS ? `<p class="g-hint">Equipe completa.</p>` : college ? `<button type="button" class="primary" data-hire>Formar construtor · 💰 ${BUILDER_COST}</button>` : `<p class="g-hint">Construa uma Faculdade para formar mais construtores.</p>`;
+  workersBox.querySelector(".g-dlg-card").innerHTML = `<h3>👷 Construtores: ${free} livre(s) de ${G.totalBuilders(p)}</h3>${rows || `<p class="g-empty">Nenhuma obra em andamento.</p>`}${hire}<div class="g-row"><button type="button" data-x>Fechar</button></div>`;
+  workersBox.querySelectorAll("[data-job]").forEach(b => b.onclick = () => run(() => svc.assign(b.dataset.job, b.dataset.n === "all" ? "all" : +b.dataset.n)));
+  workersBox.querySelector("[data-hire]")?.addEventListener("click", () => run(svc.hireBuilder, "Construtor formado!"));
+  tickTimers();
 }
 
 function announceBattle(b) {
@@ -298,12 +323,12 @@ function pickBuilding(key) {
     const p = svc.projected(), list = BUILD_ORDER.filter(id => BUILDINGS[id].group === lastCat).map(id => {
       const b = BUILDINGS[id], full = isTower(id) && p.towers >= MAX_TOWERS, poor = p.gold < b.cost;
       const why = full ? `Limite de ${MAX_TOWERS} torres` : poor ? `Faltam 💰 ${fmt(b.cost - p.gold)}` : "";
-      return `<button type="button" class="g-opt" data-pick="${id}" ${poor || full ? "disabled" : ""}><span class="gi">${b.icon}</span><div><b>${esc(b.name)}</b><small>${esc(b.desc)}</small>${why ? `<small class="why">${why}</small>` : ""}</div><em>💰 ${fmt(b.cost)}</em></button>`;
+      return `<button type="button" class="g-opt" data-pick="${id}" ${poor || full ? "disabled" : ""}><span class="gi">${b.icon}</span><div><b>${esc(b.name)}</b><small>${esc(b.desc)} · ⏱️ ${clock(BUILD_SECONDS[id])}</small>${why ? `<small class="why">${why}</small>` : ""}</div><em>💰 ${fmt(b.cost)}</em></button>`;
     }).join("");
     const chips = CATS.map(([c, ic]) => `<button type="button" class="g-cat ${c === lastCat ? "on" : ""}" data-cat="${c}">${ic} ${c}<i>${BUILD_ORDER.filter(id => BUILDINGS[id].group === c).length}</i></button>`).join("");
     d.querySelector(".g-dlg-card").innerHTML = `<h3>Construir no terreno ${+key.slice(1) + 1}</h3><div class="g-cats">${chips}</div><p class="g-hint">Seu ouro: 💰 ${fmt(p.gold)}</p><div class="g-opts">${list}</div><div class="g-row"><button type="button" data-x>Cancelar</button></div>`;
     d.querySelectorAll("[data-cat]").forEach(b => b.onclick = () => { lastCat = b.dataset.cat; draw(d); });
-    d.querySelectorAll("[data-pick]").forEach(b => b.onclick = () => { closeDialog(); run(() => svc.build(key, b.dataset.pick), "Construído!"); });
+    d.querySelectorAll("[data-pick]").forEach(b => b.onclick = () => { closeDialog(); run(() => svc.build(key, b.dataset.pick), "Obra iniciada!"); });
   };
   showDialog("", draw);
 }

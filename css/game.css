@@ -143,3 +143,4 @@
 /* 🏠 fica junto do ☰, sem cobrir o contador de ouro */
 .gw-top #game-home{margin-left:auto;margin-right:0}
 .gw-top #game-panel-toggle{margin-left:0}
+#gb-workers{display:block;width:100%;margin-bottom:6px;font-weight:700;pointer-events:auto}

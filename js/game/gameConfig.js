@@ -38,13 +38,14 @@ export const BUILDINGS = {
   bank:      { id: "bank",      name: "Banco / Cofre",         icon: "🏦", group: "Economia",  cost: 800,  vault: 3000, desc: "+3.000 de capacidade no cofre" },
   house:     { id: "house",     name: "Casa",                  icon: "🏠", group: "Habitação", cost: 400,  pop: 15,    desc: "+15 vagas de população" },
   apartment: { id: "apartment", name: "Apartamento",           icon: "🏢", group: "Habitação", cost: 1100, pop: 50,    desc: "+50 vagas de população" },
+  college:   { id: "college",   name: "Faculdade",             icon: "🎓", group: "Habitação", cost: 900,  desc: "Forma construtores" },
   cabin:     { id: "cabin",     name: "Cabana",                icon: "🏚️", group: "Militar",   cost: 650,  unlocks: ["base", "archer"], desc: "Recruta Soldado Base e Arqueiro" },
   camp:      { id: "camp",      name: "Acampamento",           icon: "⛺", group: "Militar",   cost: 1400, unlocks: ["base", "archer", "heavy", "sniper"], desc: "Recruta Pesado e Sniper (e os básicos)" },
   tower_archer:   { id: "tower_archer",   name: "Torre de Arqueiros", icon: "🏹", group: "Defesa", cost: 550,  tower: true, hp: 250, atk: 45,  desc: "250 HP · 45 ATK" },
   tower_cannon:   { id: "tower_cannon",   name: "Canhão Costeiro",    icon: "💣", group: "Defesa", cost: 1200, tower: true, hp: 450, atk: 110, bonusVsHeavy: CANNON_VS_HEAVY, desc: "450 HP · 110 ATK · +25% contra Pesados" },
   tower_sentinel: { id: "tower_sentinel", name: "Torre Sentinela",    icon: "🗼", group: "Defesa", cost: 2200, tower: true, hp: 350, atk: 210, focusMaxAtk: true, desc: "350 HP · 210 ATK · mira no maior ATK" }
 };
-export const BUILD_ORDER = ["farm", "mine", "oil", "bank", "house", "apartment", "cabin", "camp", "tower_archer", "tower_cannon", "tower_sentinel"];
+export const BUILD_ORDER = ["farm", "mine", "oil", "bank", "house", "apartment", "college", "cabin", "camp", "tower_archer", "tower_cannon", "tower_sentinel"];
 export const isTower = id => !!BUILDINGS[id]?.tower;
 
 // ---------- tropas (compradas em lotes) ----------
@@ -56,3 +57,8 @@ export const TROOPS = {
   sniper: { id: "sniper", name: "Sniper",         icon: "🎯", lot: 3, cost: 800, pop: 2, hp: 45,  atk: 95, needs: "camp" }
 };
 export const lotPop = t => TROOPS[t].lot * TROOPS[t].pop;
+
+// obras: tempo (s) com 1 construtor; com N construtores na mesma obra divide por N
+export const BUILD_SECONDS = { house: 45, farm: 60, cabin: 90, tower_archer: 90, bank: 120, college: 150, mine: 180, tower_cannon: 180, camp: 240, apartment: 300, tower_sentinel: 360, oil: 480 };
+export const MAX_BUILDERS = 4;   // formados na Faculdade, além do Mestre de obras que todo mundo tem
+export const BUILDER_COST = 400;

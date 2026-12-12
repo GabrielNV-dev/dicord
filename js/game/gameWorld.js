@@ -1,7 +1,7 @@
 // Mundo do jogo: um mar com a SUA ilha no centro e as ilhas dos outros jogadores em volta,
 // tudo em hexágonos, vista inclinada, desenhado em canvas. Só desenha e detecta toques;
 // os dados vêm de fora (getData) e as ações voltam por hooks.
-import { BUILDINGS, isTower, TRAVEL_MS, sideOf } from "./gameConfig.js";
+import { BUILDINGS, isTower, TRAVEL_MS, sideOf, BUILD_SECONDS } from "./gameConfig.js";
 import { TILT, S, MAP, cellPx, pxCell, SLOT_OFF, foundError, ownerColor } from "./gameLayout.js";
 
 const TW = 96, TH = 48;   // medidas dos desenhos isométricos dos prédios (1 unidade = 1 hexágono)
@@ -64,6 +64,11 @@ const DRAW = {
     prism(c, x, y, .9, .8, 32, "#efe8d6"); prism(c, x, y, 1.0, .9, 4, "#c9c2ae");
     for (let i = 0; i < 4; i++) face(c, x, y, .9, .8, "l", .12 + i * .22, .2 + i * .22, 4, 30, "#fff7e0");
     pyr(c, x, y, 1.0, .9, 32, 16, "#d4a521"); const p = pt(x, y, 62); c.fillStyle = "#ffd34d"; c.beginPath(); c.arc(p[0], p[1], 9, 0, 7); c.fill(); c.fillStyle = "#8a6a00"; c.font = "bold 12px sans-serif"; c.textAlign = "center"; c.fillText("$", p[0], p[1] + 4);
+  },
+  college(c, x, y, t) {
+    prism(c, x, y, .95, .75, 30, "#d9a577");
+    for (let i = 0; i < 3; i++) face(c, x, y, .95, .75, "l", .14 + i * .28, .3 + i * .28, 12, 24, "#9ad1ff");
+    pyr(c, x, y, 1.05, .85, 30, 18, "#7a2f3a"); flag(c, x, y, 46, "#ffd23f", t);
   },
   house(c, x, y) { prism(c, x, y, .6, .6, 20, "#f1e2c0"); face(c, x, y, .6, .6, "l", .15, .4, 0, 13, "#6b4423"); face(c, x, y, .6, .6, "l", .55, .8, 7, 16, "#9ad1ff"); pyr(c, x, y, .74, .74, 20, 20, "#c4492f"); },
   apartment(c, x, y) {
@@ -161,9 +166,16 @@ function drawBase(b, d, t, now, lite) {
     const [x, y] = cellPx(q.c, q.r), id = q.i < 0 ? "center" : isl.slots?.["s" + q.i];
     if (id) {
       c.save(); c.translate(x, y + 2); const k = q.i < 0 ? .62 : .85; c.scale(k, k);
+      const job = isl.jobs?.["s" + q.i], left = job ? Math.max(0, job.left - (now - job.at) * job.n) : 0;
+      if (left) c.globalAlpha = .45;
       if (q.i >= 0 && isTower(id) && (isl.repair?.["s" + q.i] || 0) > now) c.globalAlpha = .45;
       if (lite) prism(c, 0, 0, .7, .7, 26, "#e8dfc9"); else DRAW[id](c, 0, 0, t);
       c.restore();
+      if (left) {
+        const done = 1 - left / (BUILD_SECONDS[id] * 1000);
+        c.fillStyle = "rgba(14,18,32,.85)"; c.fillRect(x - 23, y + 8, 46, 8); c.fillStyle = "#ffb02e"; c.fillRect(x - 21, y + 10, 42 * done, 4);
+        for (let i = 0; i < job.n; i++) { c.save(); c.translate(x - 20 + i * 10, y + 7); soldier(c, 0, 0, "#ff9a1f", t, i); c.restore(); }
+      }
     } else if (mine && !lite) { c.fillStyle = "rgba(255,255,255,.75)"; c.font = "bold 22px sans-serif"; c.textAlign = "center"; c.fillText("+", x, y + 7); }
   }
   const [hx, hy] = cellPx(isl.hq.c, isl.hq.r), top = Math.min(...cells.map(q => cellPx(q.c, q.r)[1])) - 75;
