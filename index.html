@@ -308,12 +308,19 @@
 
 <!-- APARÊNCIA -->
 <div id="game-alert" class="game-alert hidden" role="alert"></div>
-<div id="game" class="modal hidden" role="dialog" aria-modal="true" aria-label="Ilhas">
-  <div class="modal-card game-card">
-    <div class="modal-head"><h2>🏝️ Ilhas</h2><span class="g-gold"><b id="game-gold">🪙 0</b><small id="game-next"></small></span><button class="icon" type="button" data-close aria-label="Fechar"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 6 6 18M6 6l12 12"/></svg></button></div>
+<div id="game" class="game-world hidden" role="dialog" aria-label="Ilhas">
+  <canvas id="game-canvas" aria-label="Sua ilha"></canvas>
+  <div class="gw-top">
+    <button type="button" id="game-back" class="gw-back">← Voltar ao Papo</button>
+    <h2 id="game-title">🏝️ Ilhas</h2>
+    <span class="g-gold"><b id="game-gold">🪙 0</b><small id="game-next"></small></span>
+    <button type="button" id="game-panel-toggle" class="gw-toggle" aria-label="Mostrar ou esconder o painel">☰</button>
+  </div>
+  <aside class="gw-panel" id="game-panel">
     <div id="game-tabs" class="game-tabs"></div>
     <div id="game-body" class="game-body"></div>
-  </div>
+  </aside>
+  <div id="game-tip" class="gw-tip hidden"></div>
 </div>
 <div id="settings" class="modal hidden" role="dialog" aria-modal="true" aria-labelledby="st-title">
   <div class="modal-card">

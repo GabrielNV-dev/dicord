@@ -1,5 +1,6 @@
 // Interface do jogo de ilhas: 5 abas dentro de uma janela + aviso de ataque sempre visível.
-import { $, toast, openModal, closeModal, clock } from "../utils.js";
+import { $, toast, clock } from "../utils.js";
+import { initWorld, startWorld, stopWorld, resize as resizeWorld, resetView, floatText } from "./gameWorld.js";
 import { state } from "../state.js";
 import { notify } from "../notify.js";
 import { sfx } from "../sound.js";
@@ -12,7 +13,7 @@ import {
 
 const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 const fmt = n => Math.round(n || 0).toLocaleString("pt-BR");
-const TABS = [["island", "🏝️ Minha Ilha"], ["army", "⚔️ Exército"], ["players", "🗺️ Ilhas"], ["ally", "🤝 Aliança"], ["history", "📜 Histórico"]];
+const TABS = [["island", "🏝️ Ilha"], ["army", "⚔️ Exército"], ["players", "🗺️ Ilhas"], ["ally", "🤝 Aliança"], ["history", "📜 Batalhas"]];
 let tab = "island", dialog = null, built = false;
 
 const g = () => svc.getGame();
@@ -49,20 +50,33 @@ function tickTimers() {
 export function initGame() {
   if (built) return;
   built = true;
-  $("open-game")?.addEventListener("click", () => open());
-  $("nav-game")?.addEventListener("click", () => open());
-  const m = $("game");
-  m.addEventListener("click", e => { if (e.target === m || e.target.closest("[data-close]")) { if (dialog) closeDialog(); else closeModal("game"); } });
+  const toggle = () => ($("game").classList.contains("hidden") ? open() : close());
+  $("open-game")?.addEventListener("click", toggle);
+  $("game-back").addEventListener("click", close);
+  $("rail")?.addEventListener("click", e => { if (e.target.closest(".rail-btn, #rail-list *") && !e.target.closest("#open-game")) close(); }, true);
+  document.addEventListener("keydown", e => { if (e.key === "Escape" && !$("game").classList.contains("hidden")) { if (dialog) closeDialog(); else close(); } });
+  $("game-panel-toggle").addEventListener("click", () => { $("game").classList.toggle("no-panel"); setTimeout(resizeWorld, 0); });
   $("game-tabs").innerHTML = TABS.map(([id, label]) => `<button type="button" class="gtab" data-tab="${id}">${label}<i class="gbadge hidden" id="gb-${id}"></i></button>`).join("");
-  $("game-tabs").addEventListener("click", e => { const b = e.target.closest("[data-tab]"); if (b) { tab = b.dataset.tab; render(); } });
+  $("game-tabs").addEventListener("click", e => { const b = e.target.closest("[data-tab]"); if (b) { tab = b.dataset.tab; if (tab === "players") svc.loadPlayers().then(render).catch(() => {}); render(); } });
 
+  initWorld($("game-canvas"), () => ({ p: svc.projected(), attacksIn: g().attacksIn, attacksOut: g().attacksOut, now: svc.now, seed: state.me?.uid }), {
+    panelW: () => ($("game").classList.contains("no-panel") || innerWidth < 800 ? 0 : $("game-panel").offsetWidth),
+    onSlot: slotClick,
+    onHover: (txt, x, y) => { const tip = $("game-tip"); tip.classList.toggle("hidden", !txt); if (txt) { tip.textContent = txt; tip.style.left = Math.min(innerWidth - 300, x + 16) + "px"; tip.style.top = y + 16 + "px"; } }
+  });
+
+  let lastGold = null;
   svc.onGame((_, ev, data) => {
-    if (ev === "tick") { tickTimers(); renderAlert(); return; }
+    if (ev === "tick") {
+      tickTimers(); renderAlert();
+      const p = svc.projected(); if (p) { if (lastGold != null && p.gold > lastGold && !$("game").classList.contains("hidden")) floatText("+" + fmt(p.gold - lastGold)); lastGold = p.gold; }
+      return;
+    }
     if (ev === "incoming") { sfx?.("ring"); notify("⚠️ Ataque à sua ilha!", `${data.attackerName} está a caminho (30 s).`); toast(`⚠️ ${data.attackerName} está atacando sua ilha!`, 6000); }
     if (ev === "battle") announceBattle(data);
     if (ev === "invite") { notify("Convite de aliança", `${data.fromName} convidou você para ${data.aname}.`); toast(`🤝 Convite para a aliança ${data.aname}`, 5000); }
     if (ev === "gift") toast(`🪙 ${data.fromName} doou ${fmt(data.net)} de ouro para você`, 5000);
-    if (ev === "reset") { closeModal("game"); renderAlert(); return; }
+    if (ev === "reset") { close(); lastGold = null; renderAlert(); return; }
     renderAlert(); badges();
     if (!$("game").classList.contains("hidden")) render();
   });
@@ -70,9 +84,29 @@ export function initGame() {
 
 function open(t) {
   if (t) tab = t;
-  openModal("game");
+  $("game").classList.remove("hidden"); $("open-game")?.classList.add("on");
+  document.body.classList.add("in-game");
+  resetView(); startWorld();
   if (tab === "players") svc.loadPlayers().then(() => render()).catch(() => {});
   render();
+}
+function close() {
+  closeDialog(); $("game").classList.add("hidden"); $("open-game")?.classList.remove("on");
+  document.body.classList.remove("in-game"); stopWorld();
+}
+
+/** Toque num terreno da ilha: construir, ver/demolir ou comprar terreno. */
+function slotClick(i) {
+  const p = svc.projected(); if (!p) return;
+  if (i === "center") { showDialog(`<h3>🏛️ Centro da Ilha</h3><p class="g-hint">Vem de graça e não ocupa terreno: +10 de população e cofre base de ${fmt(CENTER.vault)}.</p><div class="g-row"><button type="button" data-x>Fechar</button></div>`, () => {}); return; }
+  const key = G.slotKey(i), id = p.slots[key] || "";
+  if (i > p.slotCount) { toast("Compre o terreno anterior primeiro."); return; }
+  if (i === p.slotCount) { run(svc.expand, "Terreno comprado!"); return; }
+  if (!id) { pickBuilding(key); return; }
+  const b = BUILDINGS[id], rep = isTower(id) && !G.towerActive(p, key, svc.now());
+  showDialog(`<h3>${b.icon} ${esc(b.name)}</h3><p class="g-hint">${esc(b.desc)}${rep ? " · em reparo" : ""}</p><div class="g-row"><button type="button" data-x>Fechar</button><button type="button" class="danger" data-del>Demolir (sem reembolso)</button></div>`, d => {
+    d.querySelector("[data-del]").onclick = () => { closeDialog(); run(() => svc.demolish(key), "Prédio demolido"); };
+  });
 }
 
 function announceBattle(b) {
@@ -94,6 +128,7 @@ function badges() {
 function render() {
   if (!$("game") || $("game").classList.contains("hidden")) return;
   const s = g(), body = $("game-body");
+  $("game-title").textContent = `🏝️ ${s.island?.name ? "Ilha de " + s.island.name : "Ilhas"}`;
   document.querySelectorAll(".gtab").forEach(b => b.classList.toggle("on", b.dataset.tab === tab));
   if (!s.ready || !s.island) { body.innerHTML = `<p class="g-empty">Preparando sua ilha…</p>`; return; }
   if (document.activeElement?.matches?.("#game-body input")) return;   // não atropela quem está digitando
@@ -105,13 +140,7 @@ function render() {
 /* ---------- aba: Minha Ilha ---------- */
 function viewIsland(s, p) {
   const shield = p.shieldUntil > svc.now() ? `<span class="g-chip ok">🛡️ Escudo <b data-cd="${p.shieldUntil}"></b></span>` : `<span class="g-chip">Sem escudo</span>`;
-  const slots = Array.from({ length: p.slotCount }, (_, i) => {
-    const key = G.slotKey(i), id = p.slots[key] || "", b = BUILDINGS[id];
-    if (!id) return `<button type="button" class="g-slot empty" data-build="${key}"><span class="gi">＋</span><small>Livre</small></button>`;
-    const rep = isTower(id) && !G.towerActive(p, key, svc.now());
-    return `<div class="g-slot ${b.tower ? "tw" : ""} ${rep ? "rep" : ""}"><span class="gi">${b.icon}</span><b>${esc(b.name)}</b><small>${rep ? `🔧 reparo <i data-cd="${p.repair[key]}"></i>` : esc(b.desc)}</small><button type="button" class="link danger" data-demo="${key}">Demolir</button></div>`;
-  }).join("");
-  const more = p.slotCount < MAX_SLOTS ? `<button type="button" class="g-slot buy" data-expand><span class="gi">🏞️</span><b>Comprar terreno</b><small>🪙 ${fmt(expandCost(p.slotCount))} · vira o slot ${p.slotCount + 1}</small></button>` : "";
+  const more = p.slotCount < MAX_SLOTS ? `<button type="button" data-expand>🏞️ Comprar terreno (🪙 ${fmt(expandCost(p.slotCount))})</button>` : `<span class="g-chip ok">Ilha no tamanho máximo</span>`;
   const wall = p.walls < MAX_WALL
     ? `<button type="button" data-wall>Subir muralha → nível ${p.walls + 1} (🪙 ${fmt(wallCost(p.walls + 1))})</button>` : `<span class="g-chip ok">Muralha no máximo</span>`;
   return `
@@ -124,7 +153,8 @@ function viewIsland(s, p) {
   </div>
   <div class="g-row">${shield}${p.aid ? `<span class="g-chip">🤝 [${esc(p.tag)}]</span>` : ""}</div>
   <div class="g-center"><span class="gi">${CENTER.icon}</span><div><b>${CENTER.name}</b><small>Grátis · +${CENTER.pop} de população · cofre base de ${fmt(CENTER.vault)} · não ocupa slot</small></div></div>
-  <div class="g-grid">${slots}${more}</div>
+  <div class="g-row">${more}</div>
+  <p class="g-hint">🗺️ Toque nos terrenos da ilha para construir, ver ou demolir. Arraste para mover o mapa e use a roda do mouse para dar zoom.</p>
   <div class="g-wall"><div><b>🧱 Muralha nível ${p.walls}</b><small>${p.walls ? `+${fmt(wallHp(p.walls))} HP · absorve todo o dano primeiro` : "Ainda não construída (não ocupa slot)"}</small></div>${wall}</div>
   <p class="g-hint">Ouro offline rende por até 20 min. Com o cofre cheio a produção para.</p>`;
 }
@@ -251,7 +281,7 @@ function showDialog(html, wire) {
   const d = document.createElement("div");
   d.className = "g-dialog"; d.innerHTML = `<div class="g-dlg-card">${html}</div>`;
   d.addEventListener("click", e => { if (e.target === d || e.target.closest("[data-x]")) closeDialog(); });
-  $("game").querySelector(".game-card").append(d);
+  $("game").append(d);
   dialog = d; wire(d);
 }
 function closeDialog() { dialog?.remove(); dialog = null; }
