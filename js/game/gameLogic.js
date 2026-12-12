@@ -1,8 +1,9 @@
-// Regras do jogo (puras, sem Firebase): recebem a ilha e devolvem a ilha nova ou
+// Regras do jogo (puras, sem Firebase): recebem a base e devolvem a base nova ou
 // lançam GameError com a mensagem para o jogador. É aqui que se valida saldo, slots,
 // população, limite de torres, escudo e aliança ANTES de qualquer gravação.
+import { foundError } from "./gameLayout.js";
 import {
-  TICK_MS, OFFLINE_CAP_MS, MAX_TICKS, START_GOLD, BASE_SLOTS, MAX_SLOTS, CENTER, expandCost,
+  TICK_MS, OFFLINE_CAP_MS, MAX_TICKS, START_GOLD, BASE_SLOTS, MAX_SLOTS, LEVELS, CENTER, expandCost,
   MAX_TOWERS, MAX_WALL, wallCost, SHIELD_MS, REPAIR_MS, ALLIANCE, MIN_DONATION,
   BUILDINGS, TROOPS, TROOP_TYPES, lotPop, isTower, BASE_INCOME } from "./gameConfig.js";
 
@@ -15,12 +16,12 @@ export const sumTroops = t => TROOP_TYPES.reduce((n, k) => n + (t?.[k] | 0), 0);
 export const troopPop = t => TROOP_TYPES.reduce((n, k) => n + (t?.[k] | 0) * TROOPS[k].pop, 0);
 const clone = o => structuredClone(o);
 
-/** Ilha nova: 600 de ouro, 8 slots livres e o Centro da Ilha (de graça). */
+/** Ilha nova: 600 de ouro, 8 slots livres e o Centro da Base (de graça). */
 export function newIsland(name, now) {
   const slots = {};
   for (let i = 0; i < BASE_SLOTS; i++) slots[slotKey(i)] = "";
   return derive({
-    name, tag: "", aid: "", gold: START_GOLD, goldAt: now, slotCount: BASE_SLOTS, slots, walls: 0,
+    name, hq: null, tag: "", aid: "", gold: START_GOLD, goldAt: now, slotCount: BASE_SLOTS, slots, walls: 0,
     troops: zeroTroops(), out: zeroTroops(), shieldUntil: 0, repair: {}, wins: 0, losses: 0
   });
 }
@@ -74,9 +75,10 @@ export function build(isl0, key, type, now) {
   const b = BUILDINGS[type];
   if (!b) fail("Prédio desconhecido.");
   const isl = settle(isl0, now);
+  if (!isl.hq) fail("Escolha primeiro um hexágono no mapa.");
   if (!(key in isl.slots)) fail("Esse espaço não existe.");
   if (isl.slots[key]) fail("Esse espaço já está ocupado.");
-  if (isTower(type) && isl.towers >= MAX_TOWERS) fail(`Cada ilha pode ter no máximo ${MAX_TOWERS} torres.`);
+  if (isTower(type) && isl.towers >= MAX_TOWERS) fail(`Cada base pode ter no máximo ${MAX_TOWERS} torres.`);
   if (isl.gold < b.cost) fail("Ouro insuficiente.");
   isl.gold -= b.cost;
   isl.slots[key] = type;
@@ -97,13 +99,27 @@ export function demolish(isl0, key, now) {
 
 export function expand(isl0, now) {
   const isl = settle(isl0, now);
-  if (isl.slotCount >= MAX_SLOTS) fail(`A ilha já está no tamanho máximo (${MAX_SLOTS} espaços).`);
+  if (isl.slotCount >= MAX_SLOTS) fail("A base já está no tamanho máximo (8x8).");
   const cost = expandCost(isl.slotCount);
-  if (isl.gold < cost) fail("Ouro insuficiente.");
+  if (isl.gold < cost) fail("Ouro insuficiente (bancos aumentam o cofre).");
   isl.gold -= cost;
-  isl.slots[slotKey(isl.slotCount)] = "";
-  isl.slotCount++;
-  return derive(isl);
+  return derive(toLevel(isl, LEVELS[LEVELS.indexOf(isl.slotCount) + 1]));
+}
+
+/** Ajusta para um tamanho válido (contas antigas sobem para o próximo, sem perder prédios). */
+export function toLevel(isl, n) {
+  isl.slotCount = LEVELS.find(v => v >= n) || MAX_SLOTS;
+  for (let i = 0; i < isl.slotCount; i++) isl.slots[slotKey(i)] ||= "";
+  return isl;
+}
+
+export function found(isl0, hq, others, now) {
+  const isl = settle(isl0, now);
+  if (isl.hq) fail("Sua base já foi fundada.");
+  const why = foundError(hq, others);
+  if (why) fail(why);
+  isl.hq = { c: hq.c, r: hq.r };
+  return isl;
 }
 
 export function upgradeWall(isl0, now) {

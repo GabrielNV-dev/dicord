@@ -8,9 +8,11 @@ export const MAX_TICKS = OFFLINE_CAP_MS / TICK_MS; // 80
 export const START_GOLD = 600;
 export const BASE_INCOME = 20;   // renda básica do Centro: só vale enquanto não há NENHUM prédio de produção (evita ficar travado sem ouro)
 export const BASE_SLOTS = 8;
-export const MAX_SLOTS = 16;
-export const CENTER = { id: "center", name: "Centro da Ilha", icon: "🏛️", pop: 10, vault: 2500 }; // vem de graça, não ocupa slot
-export const expandCost = slotCount => 500 * (slotCount - (BASE_SLOTS - 1)); // 8→9 custa 500, 9→10 custa 1000 ... 15→16 custa 4000
+export const MAX_SLOTS = 63;
+export const LEVELS = [8, 15, 24, 35, 48, 63]; // terrenos livres em 3x3, 4x4 ... 8x8
+export const sideOf = n => 3 + LEVELS.indexOf(n);
+export const CENTER = { id: "center", name: "Centro da Base", icon: "🏛️", pop: 10, vault: 2500 }; // vem de graça, não ocupa slot
+export const expandCost = n => [1000, 2500, 5000, 8000, 12000][LEVELS.indexOf(n)]; // 3x3→4x4 ... 7x7→8x8
 
 export const MAX_TOWERS = 4;
 export const MAX_WALL = 5;

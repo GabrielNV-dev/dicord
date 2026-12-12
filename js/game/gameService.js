@@ -1,12 +1,12 @@
 // Sincronização do jogo de ilhas com o Firestore (única parte que fala com o banco).
 //
 // Regras de ouro do desenho (o projeto não tem servidor, só Firestore + regras):
-//  - cada documento tem UM escritor estável (o dono da ilha, o dono da guarnição, etc.);
+//  - cada documento tem UM escritor estável (o dono da base, o dono da guarnição, etc.);
 //  - efeitos entre jogadores usam documentos "de reivindicação" que as regras conferem:
 //      battles  (saque e sobreviventes: o atacante resgata uma vez só),
 //      gifts    (doações: o aliado resgata e o documento some),
 //      attacks  (ataque em voo; quem chegar primeiro resolve, atacante ou defensor);
-//  - toda alteração da própria ilha é uma transação: lê, valida (gameLogic) e grava.
+//  - toda alteração da própria base é uma transação: lê, valida (gameLogic) e grava.
 import { db } from "../firebase.js";
 import {
   doc, collection, getDoc, getDocs, getDocFromServer, runTransaction, onSnapshot, query, where, limit, deleteDoc, serverTimestamp
@@ -23,11 +23,11 @@ const bad = msg => { throw new G.GameError(msg); };
 /* ---------- estado em memória (a interface só lê daqui) ---------- */
 const S = {
   ready: false,
-  island: null,        // minha ilha (documento, sem projeção de ouro)
+  island: null,        // minha base (documento, sem projeção de ouro)
   alliance: null,      // minha aliança { id, name, tag, leader, members, names }
   attacksIn: [], attacksOut: [],
   battles: [],         // histórico (mais novos primeiro)
-  garrHosted: [],      // guarnições aliadas na MINHA ilha
+  garrHosted: [],      // guarnições aliadas na MINHA base
   garrMine: [],        // minhas tropas estacionadas em ilhas de aliados
   invites: [], gifts: [],
   players: []          // lista de outras ilhas (carregada sob demanda)
@@ -57,21 +57,21 @@ export function fromDoc(d) {
   const slots = {};
   for (const [k, v] of Object.entries(d.slots || {})) slots[k] = typeof v === "string" ? v : "";
   const i = {
-    name: String(d.name || ""), tag: String(d.tag || ""), aid: String(d.aid || ""),
+    name: String(d.name || ""), hq: d.hq ? { c: d.hq.c | 0, r: d.hq.r | 0 } : null, tag: String(d.tag || ""), aid: String(d.aid || ""),
     gold: Number(d.gold) || 0, goldAt: Number(d.goldAt) || 0,
     slotCount: Number(d.slotCount) || 8, slots, walls: Number(d.walls) | 0,
     troops: normTroops(d.troops), out: normTroops(d.out),
     shieldUntil: Number(d.shieldUntil) || 0, repair: { ...(d.repair || {}) },
     wins: Number(d.wins) | 0, losses: Number(d.losses) | 0
   };
-  return G.derive(i);
+  return G.derive(G.toLevel(i, i.slotCount));
 }
 
 /** Ilha pura -> campos gravados (lista fechada: é o que as regras aceitam). */
 function docOf(i) {
   G.derive(i);
   return {
-    name: i.name, tag: i.tag, aid: i.aid, gold: i.gold, goldAt: i.goldAt,
+    name: i.name, hq: i.hq || null, tag: i.tag, aid: i.aid, gold: i.gold, goldAt: i.goldAt,
     slotCount: i.slotCount, slots: i.slots, walls: i.walls, troops: i.troops, out: i.out,
     shieldUntil: i.shieldUntil, repair: i.repair, wins: i.wins, losses: i.losses,
     rate: i.rate, cap: i.cap, popCap: i.popCap, pop: i.pop, towers: i.towers,
@@ -79,7 +79,7 @@ function docOf(i) {
   };
 }
 
-/* ---------- início: a ilha nasce junto com a conta ---------- */
+/* ---------- início: a base nasce junto com a conta ---------- */
 async function ensureIsland() {
   const uid = me(), ref = islRef(uid);
   await runTransaction(db, async tx => {
@@ -202,12 +202,12 @@ function tick() {
   emit("tick");
 }
 
-/* ---------- ações sobre a própria ilha ---------- */
+/* ---------- ações sobre a própria base ---------- */
 async function mutate(fn) {
   const ref = islRef(me());
   return runTransaction(db, async tx => {
     const s = await tx.get(ref);
-    if (!s.exists()) bad("Sua ilha ainda não foi criada. Aguarde um instante.");
+    if (!s.exists()) bad("Sua base ainda não foi criada. Aguarde um instante.");
     const next = fn(fromDoc(s.data()), now());
     tx.update(ref, docOf(next));
     return next;
@@ -225,27 +225,33 @@ export const projected = () => (S.island ? G.settle(S.island, now()) : null);
 /* ---------- jogadores ---------- */
 export async function loadPlayers() {
   const snap = await getDocs(query(col("islands"), limit(200)));
-  // ordem estável (conta mais antiga primeiro): é ela que define onde cada ilha fica no mapa
-  S.players = stableOrder(snap.docs.filter(d => d.id !== me()).map(d => ({ uid: d.id, ...fromDoc(d.data()), updatedMs: d.data().updatedAt?.toMillis?.() || 0, createdMs: d.data().createdAt?.toMillis?.() || 0 })));
+  // ordem estável (conta mais antiga primeiro): é ela que define onde cada base fica no mapa
+  S.players = stableOrder(snap.docs.filter(d => d.id !== me() && d.data().hq).map(d => ({ uid: d.id, ...fromDoc(d.data()), updatedMs: d.data().updatedAt?.toMillis?.() || 0, createdMs: d.data().createdAt?.toMillis?.() || 0 })));
   emit("players");
   return S.players;
+}
+
+export async function chooseHq(c, r) {
+  const others = await loadPlayers();
+  return mutate((i, t) => G.found(i, { c, r }, others, t));
 }
 
 /* ---------- ataque ---------- */
 export async function sendAttack(targetUid, troops) {
   const uid = me();
-  if (targetUid === uid) bad("Você não pode atacar a própria ilha.");
+  if (targetUid === uid) bad("Você não pode atacar a própria base.");
   const id = genId();
   await runTransaction(db, async tx => {
     const mine = await tx.get(islRef(uid)), target = await tx.get(islRef(targetUid));
-    if (!mine.exists()) bad("Sua ilha ainda não foi criada.");
-    if (!target.exists()) bad("Essa ilha não existe.");
+    if (!mine.exists()) bad("Sua base ainda não foi criada.");
+    if (!target.exists()) bad("Essa base não existe.");
     const t = now(), meI = fromDoc(mine.data()), them = fromDoc(target.data());
     if (meI.aid) {
       const al = await tx.get(allyRef(meI.aid));
       if (al.exists() && al.data().members.includes(targetUid)) bad("Aliados não se atacam (pacto de não-agressão).");
     }
-    if (G.isShielded(them, t)) bad("Essa ilha está com escudo ativo.");
+    if (!meI.hq || !them.hq) bad("Os dois precisam ter uma base no mapa.");
+    if (G.isShielded(them, t)) bad("Essa base está com escudo ativo.");
     const next = G.sendOut(meI, troops, t);
     tx.update(islRef(uid), docOf(next));
     tx.set(doc(db, "attacks", id), {
@@ -282,7 +288,7 @@ async function resolveAttack(id) {
     if (!def || G.isShielded(def, t)) {
       bounced = true;
       result = { won: false, attackerSurvivors: sent, attackerLosses: zero, defenderLosses: {}, garrisonLosses: {}, destroyedTowers: [],
-        log: [def ? "A ilha alvo ganhou escudo antes da chegada. As tropas voltaram para casa." : "A ilha alvo não existe mais. As tropas voltaram para casa."] };
+        log: [def ? "A base alvo ganhou escudo antes da chegada. As tropas voltaram para casa." : "A base alvo não existe mais. As tropas voltaram para casa."] };
     } else {
       result = resolveBattle({
         attackers: sent,
@@ -344,14 +350,14 @@ const garrId = (host, guest) => host + "_" + guest;
 
 export async function sendGarrison(hostUid, troops) {
   const uid = me();
-  if (hostUid === uid) bad("Escolha a ilha de um aliado.");
+  if (hostUid === uid) bad("Escolha a base de um aliado.");
   await runTransaction(db, async tx => {
     const mine = await tx.get(islRef(uid)), host = await tx.get(islRef(hostUid)), gRef = doc(db, "garrisons", garrId(hostUid, uid));
     const gS = await tx.get(gRef);
     if (!mine.exists() || !host.exists()) bad("Ilha não encontrada.");
     const meI = fromDoc(mine.data());
     const al = meI.aid ? await tx.get(allyRef(meI.aid)) : null;
-    if (!al?.exists() || !al.data().members.includes(hostUid)) bad("Só dá para estacionar tropas na ilha de um aliado.");
+    if (!al?.exists() || !al.data().members.includes(hostUid)) bad("Só dá para estacionar tropas na base de um aliado.");
     const next = G.sendOut(meI, troops, now());
     const add = normTroops(troops), cur = gS.exists() ? normTroops(gS.data().troops) : G.zeroTroops(), sentCur = gS.exists() ? normTroops(gS.data().sent) : G.zeroTroops();
     for (const k of TROOP_TYPES) { cur[k] += add[k]; sentCur[k] += add[k]; }
@@ -396,7 +402,7 @@ export async function createAlliance(name, tag) {
   const uid = me();
   await runTransaction(db, async tx => {
     const iS = await tx.get(islRef(uid)), aS = await tx.get(allyRef(tag));
-    if (!iS.exists()) bad("Sua ilha ainda não foi criada.");
+    if (!iS.exists()) bad("Sua base ainda não foi criada.");
     if (aS.exists()) bad("Essa tag já está em uso. Escolha outra.");
     const isl = G.payAllianceCost(fromDoc(iS.data()), now());
     isl.aid = tag; isl.tag = tag.toUpperCase();
@@ -414,7 +420,7 @@ export async function inviteToAlliance(toUid) {
     const a = aS.data();
     if (a.leader !== me()) bad("Só o líder pode convidar.");
     if (a.members.length >= ALLIANCE.maxMembers) bad(`A aliança já tem ${ALLIANCE.maxMembers} membros.`);
-    if (!tS.exists()) bad("Essa ilha não existe.");
+    if (!tS.exists()) bad("Essa base não existe.");
     if (tS.data().aid) bad("Essa pessoa já está em uma aliança.");
     tx.set(doc(db, "allyInvites", aid + "_" + toUid), {
       aid, aname: a.name, tag: a.tag, from: me(), fromName: a.leaderName, to: toUid, toName: tS.data().name || "", at: serverTimestamp()
@@ -474,7 +480,7 @@ export async function resetProgress() {
   if (S.island?.aid) await leaveAlliance();            // a aliança é parte do progresso: sai antes
   await runTransaction(db, async tx => {
     const s = await tx.get(islRef(uid));
-    if (!s.exists()) bad("Sua ilha ainda não foi criada.");
+    if (!s.exists()) bad("Sua base ainda não foi criada.");
     if (G.sumTroops(fromDoc(s.data()).out) > 0) bad("Há tropas fora de casa. Chame-as de volta primeiro.");
     tx.update(islRef(uid), docOf(G.newIsland(state.me.username, now())));   // ouro 600, 8 slots vazios, sem tropas, muralha, escudo ou placar
   });
