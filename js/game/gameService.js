@@ -285,10 +285,10 @@ async function resolveAttack(id) {
     let result, loot = 0, bounced = false, defNext = null;
     const def = dS.exists() ? G.settle(fromDoc(dS.data()), t) : null;
     const guests = gS.filter(s => s.exists() && members.includes(s.data().guest));
-    if (!def || G.isShielded(def, t)) {
+    if (!def || !def.hq || G.isShielded(def, t)) {
       bounced = true;
       result = { won: false, attackerSurvivors: sent, attackerLosses: zero, defenderLosses: {}, garrisonLosses: {}, destroyedTowers: [],
-        log: [def ? "A base alvo ganhou escudo antes da chegada. As tropas voltaram para casa." : "A base alvo não existe mais. As tropas voltaram para casa."] };
+        log: [def && !def.hq ? "O alvo não tem base no mapa. As tropas voltaram para casa." : def ? "A base alvo ganhou escudo antes da chegada. As tropas voltaram para casa." : "A base alvo não existe mais. As tropas voltaram para casa."] };
     } else {
       result = resolveBattle({
         attackers: sent,
@@ -308,7 +308,10 @@ async function resolveAttack(id) {
       claimed: false, at: serverTimestamp()
     });
     tx.delete(aRef);
-    if (defNext) tx.update(defRef, { ...docOf(defNext), lastBattle: bId });
+    if (defNext) {
+      const d = docOf(defNext);
+      tx.update(defRef, { gold: d.gold, goldAt: d.goldAt, troops: d.troops, shieldUntil: d.shieldUntil, repair: d.repair, pop: d.pop, updatedAt: d.updatedAt, lastBattle: bId });
+    }
     for (const s of guests) {
       const lost = result.garrisonLosses?.[s.data().guest];
       if (!lost) continue;

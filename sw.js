@@ -2,7 +2,7 @@
    Estratégia: rede primeiro (sempre pega a versão nova) e cai para o cache se a
    rede falhar. Só mexe em arquivos do próprio site; Firebase/WebRTC passam direto.
    Para forçar atualização do cache, mude a VERSION. */
-const VERSION = "papo-v9";
+const VERSION = "papo-v10";
 
 self.addEventListener("install", () => self.skipWaiting());
 

@@ -38,7 +38,7 @@ export const BUILDINGS = {
   bank:      { id: "bank",      name: "Banco / Cofre",         icon: "🏦", group: "Economia",  cost: 800,  vault: 3000, desc: "+3.000 de capacidade no cofre" },
   house:     { id: "house",     name: "Casa",                  icon: "🏠", group: "Habitação", cost: 400,  pop: 15,    desc: "+15 vagas de população" },
   apartment: { id: "apartment", name: "Apartamento",           icon: "🏢", group: "Habitação", cost: 1100, pop: 50,    desc: "+50 vagas de população" },
-  cabin:     { id: "cabin",     name: "Cabana",                icon: "🛖", group: "Militar",   cost: 650,  unlocks: ["base", "archer"], desc: "Recruta Soldado Base e Arqueiro" },
+  cabin:     { id: "cabin",     name: "Cabana",                icon: "🏚️", group: "Militar",   cost: 650,  unlocks: ["base", "archer"], desc: "Recruta Soldado Base e Arqueiro" },
   camp:      { id: "camp",      name: "Acampamento",           icon: "⛺", group: "Militar",   cost: 1400, unlocks: ["base", "archer", "heavy", "sniper"], desc: "Recruta Pesado e Sniper (e os básicos)" },
   tower_archer:   { id: "tower_archer",   name: "Torre de Arqueiros", icon: "🏹", group: "Defesa", cost: 550,  tower: true, hp: 250, atk: 45,  desc: "250 HP · 45 ATK" },
   tower_cannon:   { id: "tower_cannon",   name: "Canhão Costeiro",    icon: "💣", group: "Defesa", cost: 1200, tower: true, hp: 450, atk: 110, bonusVsHeavy: CANNON_VS_HEAVY, desc: "450 HP · 110 ATK · +25% contra Pesados" },

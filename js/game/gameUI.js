@@ -44,7 +44,7 @@ function tickTimers() {
   });
   const p = svc.projected(), gold = $("game-gold");
   if (p && gold) {
-    gold.textContent = `🪙 ${fmt(p.gold)}`;
+    gold.textContent = `💰 ${fmt(p.gold)}`;
     $("hud-pop").textContent = `👥 ${p.pop}/${p.popCap}`;
     $("hud-timer").textContent = p.gold >= p.cap ? "cheio" : clock(Math.ceil(G.nextTickIn(p, t) / 1000));
     $("hud-timer").title = p.gold >= p.cap ? "Cofre cheio: a produção parou" : "Próximo ganho de ouro";
@@ -94,7 +94,7 @@ export function initGame() {
     if (ev === "incoming") { sfx?.("ring"); notify("⚠️ Ataque à sua base!", `${data.attackerName} está a caminho (30 s).`); toast(`⚠️ ${data.attackerName} está atacando sua base!`, 6000); }
     if (ev === "battle") announceBattle(data);
     if (ev === "invite") { notify("Convite de aliança", `${data.fromName} convidou você para ${data.aname}.`); toast(`🤝 Convite para a aliança ${data.aname}`, 5000); }
-    if (ev === "gift") toast(`🪙 ${data.fromName} doou ${fmt(data.net)} de ouro para você`, 5000);
+    if (ev === "gift") toast(`💰 ${data.fromName} doou ${fmt(data.net)} de ouro para você`, 5000);
     if (ev === "reset") { close(); lastGold = null; renderAlert(); return; }
     renderAlert(); badges();
     if (!$("game").classList.contains("hidden")) { render(); renderTarget(); renderAvatars(); renderBuildMenu(); }
@@ -119,7 +119,7 @@ function close() {
 function slotClick(i) {
   const p = svc.projected(); if (!p) return;
   if (i === "center") { showDialog(`<h3>🏛️ Centro da Base</h3><p class="g-hint">Vem de graça e não ocupa terreno: +10 de população e cofre base de ${fmt(CENTER.vault)}.</p><div class="g-row"><button type="button" data-x>Fechar</button></div>`, () => {}); return; }
-  if (i >= p.slotCount) { showDialog(`<h3>Expandir para ${sideOf(p.slotCount)+1}x${sideOf(p.slotCount)+1}?</h3><p class="g-hint">Custa 🪙 ${fmt(expandCost(p.slotCount))}.</p><div class="g-row"><button type="button" data-x>Cancelar</button><button type="button" class="primary" data-ok>Expandir</button></div>`, d => { d.querySelector("[data-ok]").onclick = () => { closeDialog(); run(svc.expand, "Base expandida!"); }; }); return; }
+  if (i >= p.slotCount) { showDialog(`<h3>Expandir para ${sideOf(p.slotCount)+1}x${sideOf(p.slotCount)+1}?</h3><p class="g-hint">Custa 💰 ${fmt(expandCost(p.slotCount))}.</p><div class="g-row"><button type="button" data-x>Cancelar</button><button type="button" class="primary" data-ok>Expandir</button></div>`, d => { d.querySelector("[data-ok]").onclick = () => { closeDialog(); run(svc.expand, "Base expandida!"); }; }); return; }
   const key = G.slotKey(i), id = p.slots[key] || "";
   if (placeId) {
     if (id) { toast("Esse terreno já está ocupado."); return; }
@@ -145,8 +145,8 @@ function announceBattle(b) {
   const me = state.me.uid, mine = b.attacker === me;
   let msg;
   if (b.bounced) msg = mine ? `🛡️ ${b.defenderName} ganhou escudo — suas tropas voltaram.` : `🛡️ O ataque de ${b.attackerName} foi barrado pelo escudo.`;
-  else if (mine) msg = b.won ? `🏆 Vitória sobre ${b.defenderName}! Saque: ${fmt(b.loot)} 🪙` : `💀 Derrota contra ${b.defenderName}.`;
-  else if (b.defender === me) msg = b.won ? `💥 ${b.attackerName} venceu e levou ${fmt(b.loot)} 🪙` : `🛡️ Você defendeu a base contra ${b.attackerName}!`;
+  else if (mine) msg = b.won ? `🏆 Vitória sobre ${b.defenderName}! Saque: ${fmt(b.loot)} 💰` : `💀 Derrota contra ${b.defenderName}.`;
+  else if (b.defender === me) msg = b.won ? `💥 ${b.attackerName} venceu e levou ${fmt(b.loot)} 💰` : `🛡️ Você defendeu a base contra ${b.attackerName}!`;
   else msg = b.won ? `🤝 ${b.attackerName} derrotou ${b.defenderName}, onde suas tropas defendiam.` : `🤝 Suas tropas ajudaram a defender ${b.defenderName}.`;
   toast(msg, 6000); notify("Papo · Bases", msg);
   if (!b.bounced) floatAt(b.defender, b.won ? "💥" : "🛡️");
@@ -174,9 +174,9 @@ function render() {
 /* ---------- aba: Minha Ilha ---------- */
 function viewIsland(s, p) {
   const shield = p.shieldUntil > svc.now() ? `<span class="g-chip ok">🛡️ Escudo <b data-cd="${p.shieldUntil}"></b></span>` : `<span class="g-chip">Sem escudo</span>`;
-  const more = p.slotCount < MAX_SLOTS ? `<button type="button" data-expand>🏞️ Expandir base (🪙 ${fmt(expandCost(p.slotCount))})</button>` : `<span class="g-chip ok">Ilha no tamanho máximo</span>`;
+  const more = p.slotCount < MAX_SLOTS ? `<button type="button" data-expand>🏞️ Expandir base (💰 ${fmt(expandCost(p.slotCount))})</button>` : `<span class="g-chip ok">Ilha no tamanho máximo</span>`;
   const wall = p.walls < MAX_WALL
-    ? `<button type="button" data-wall>Subir muralha → nível ${p.walls + 1} (🪙 ${fmt(wallCost(p.walls + 1))})</button>` : `<span class="g-chip ok">Muralha no máximo</span>`;
+    ? `<button type="button" data-wall>Subir muralha → nível ${p.walls + 1} (💰 ${fmt(wallCost(p.walls + 1))})</button>` : `<span class="g-chip ok">Muralha no máximo</span>`;
   return `
   <div class="g-stats">
     <div class="g-stat"><small>Produção</small><b>+${fmt(p.rate)} / ${TICK_MS / 1000} s</b></div>
@@ -200,7 +200,7 @@ function viewArmy(s, p) {
   const cards = TROOP_TYPES.map(k => {
     const t = TROOPS[k], ok = un.has(k);
     return `<div class="g-troop ${ok ? "" : "lock"}"><span class="gi">${t.icon}</span>
-      <div class="gt-info"><b>${t.name}</b><small>Lote de ${t.lot} · 🪙 ${fmt(t.cost)} · ${t.pop} pop cada · ❤️ ${t.hp} · ⚔️ ${t.atk}</small>
+      <div class="gt-info"><b>${t.name}</b><small>Lote de ${t.lot} · 💰 ${fmt(t.cost)} · ${t.pop} pop cada · ❤️ ${t.hp} · ⚔️ ${t.atk}</small>
       <small>Em casa: <b>${p.troops[k]}</b>${p.out[k] ? ` · fora: ${p.out[k]}` : ""}</small></div>
       ${ok ? `<button type="button" data-rec="${k}">Recrutar</button>` : `<small class="gt-lock">Requer ${esc(BUILDINGS[t.needs].name)}</small>`}</div>`;
   }).join("");
@@ -237,7 +237,7 @@ function viewAlly(s, p) {
     <button type="button" data-acc="${i.id}">Aceitar</button><button type="button" class="link" data-dec="${i.id}">Recusar</button></div>`).join("");
   if (!a) return `${inv ? `<h4>Convites</h4>${inv}` : ""}
     <h4>Criar aliança</h4>
-    <p class="g-hint">Custa 🪙 ${fmt(ALLIANCE.cost)}. Até ${ALLIANCE.maxMembers} membros, pacto de não-agressão, tropas de defesa e doações de ouro (taxa de ${ALLIANCE.donationFee * 100}%).</p>
+    <p class="g-hint">Custa 💰 ${fmt(ALLIANCE.cost)}. Até ${ALLIANCE.maxMembers} membros, pacto de não-agressão, tropas de defesa e doações de ouro (taxa de ${ALLIANCE.donationFee * 100}%).</p>
     <div class="g-form"><input id="al-name" maxlength="24" placeholder="Nome da aliança" autocomplete="off"><input id="al-tag" maxlength="5" placeholder="Tag (2–5)" autocomplete="off"><button type="button" class="primary" data-create>Criar</button></div>`;
   const leader = a.leader === me;
   const members = a.members.map(u => `<div class="g-line">${u === a.leader ? "👑" : "👤"} <b>${esc(a.names?.[u] || "Jogador")}</b>${u === me ? " (você)" : ""}${leader && u !== me ? `<button type="button" class="link danger" data-kick="${u}">Remover</button>` : ""}</div>`).join("");
@@ -256,7 +256,7 @@ function viewHistory(s) {
     const role = b.attacker === me ? "att" : b.defender === me ? "def" : "ally";
     const win = role === "att" ? b.won : role === "def" ? !b.won : !b.won;
     const title = b.bounced ? "🛡️ Ataque barrado" : role === "att" ? (b.won ? "🏆 Vitória no ataque" : "💀 Derrota no ataque") : role === "def" ? (b.won ? "💥 Ilha invadida" : "🛡️ Defesa bem-sucedida") : "🤝 Guarnição aliada";
-    return `<details class="g-battle ${win ? "w" : "l"}"><summary><b>${title}</b> · ${esc(b.attackerName)} ➜ ${esc(b.defenderName)} <small>${ago(b.atMs)}</small>${b.loot ? ` <span class="g-chip">🪙 ${fmt(b.loot)}</span>` : ""}</summary>
+    return `<details class="g-battle ${win ? "w" : "l"}"><summary><b>${title}</b> · ${esc(b.attackerName)} ➜ ${esc(b.defenderName)} <small>${ago(b.atMs)}</small>${b.loot ? ` <span class="g-chip">💰 ${fmt(b.loot)}</span>` : ""}</summary>
       <div class="g-log">${(b.log || []).map(l => `<p>${esc(l)}</p>`).join("")}
       <p>Enviadas: ${troopLine(b.sent)} · Sobreviventes: ${troopLine(b.survivors)}</p>
       <p>Perdas da defesa: ${troopLine(b.defLosses)}${b.destroyed?.length ? ` · torres em reparo: ${b.destroyed.length}` : ""}</p></div></details>`;
@@ -269,12 +269,12 @@ function bind(root) {
   const on = (sel, key, fn) => root.querySelectorAll(sel).forEach(el => el.onclick = () => fn(el.dataset[key], el));
   on("[data-build]", "build", key => pickBuilding(key));
   on("[data-demo]", "demo", key => { if (confirm("Demolir? Não há reembolso.")) run(() => svc.demolish(key), "Prédio demolido"); });
-  on("[data-reset]", "reset", () => showDialog(`<h3>⚠️ Recomeçar do zero?</h3><p class="g-hint">Apaga <b>tudo</b>: prédios, tropas, muralha, terrenos comprados, escudo, placar e a sua aliança. A base volta com 🪙 600 e prot 3x3; você escolhe o lugar de novo. Não dá para desfazer.</p><div class="g-row"><button type="button" data-x>Cancelar</button><button type="button" class="danger" data-ok>Sim, resetar tudo</button></div>`, d => {
+  on("[data-reset]", "reset", () => showDialog(`<h3>⚠️ Recomeçar do zero?</h3><p class="g-hint">Apaga <b>tudo</b>: prédios, tropas, muralha, terrenos comprados, escudo, placar e a sua aliança. A base volta com 💰 600 e prot 3x3; você escolhe o lugar de novo. Não dá para desfazer.</p><div class="g-row"><button type="button" data-x>Cancelar</button><button type="button" class="danger" data-ok>Sim, resetar tudo</button></div>`, d => {
     d.querySelector("[data-ok]").onclick = () => { closeDialog(); run(svc.resetProgress, "Ilha reiniciada. Boa sorte!"); };
   }));
   on("[data-expand]", "expand", () => run(svc.expand, "Base expandida!"));
   on("[data-wall]", "wall", () => run(svc.upgradeWall, "Muralha reforçada!"));
-  on("[data-rec]", "rec", t => qtyDialog(`Recrutar ${TROOPS[t].name}`, [{ key: t, label: `Lotes de ${TROOPS[t].lot} (🪙 ${fmt(TROOPS[t].cost)} cada · ${lotPop(t)} pop)`, max: 20 }],
+  on("[data-rec]", "rec", t => qtyDialog(`Recrutar ${TROOPS[t].name}`, [{ key: t, label: `Lotes de ${TROOPS[t].lot} (💰 ${fmt(TROOPS[t].cost)} cada · ${lotPop(t)} pop)`, max: 20 }],
     v => run(() => svc.recruit(t, v[t]), "Tropas recrutadas!")));
   on("[data-recall]", "recall", h => run(() => svc.recallGarrison(h), "Tropas voltaram para casa"));
   on("[data-reload]", "reload", () => refreshPlayers());
@@ -297,11 +297,11 @@ function pickBuilding(key) {
   const draw = d => {
     const p = svc.projected(), list = BUILD_ORDER.filter(id => BUILDINGS[id].group === lastCat).map(id => {
       const b = BUILDINGS[id], full = isTower(id) && p.towers >= MAX_TOWERS, poor = p.gold < b.cost;
-      const why = full ? `Limite de ${MAX_TOWERS} torres` : poor ? `Faltam 🪙 ${fmt(b.cost - p.gold)}` : "";
-      return `<button type="button" class="g-opt" data-pick="${id}" ${poor || full ? "disabled" : ""}><span class="gi">${b.icon}</span><div><b>${esc(b.name)}</b><small>${esc(b.desc)}</small>${why ? `<small class="why">${why}</small>` : ""}</div><em>🪙 ${fmt(b.cost)}</em></button>`;
+      const why = full ? `Limite de ${MAX_TOWERS} torres` : poor ? `Faltam 💰 ${fmt(b.cost - p.gold)}` : "";
+      return `<button type="button" class="g-opt" data-pick="${id}" ${poor || full ? "disabled" : ""}><span class="gi">${b.icon}</span><div><b>${esc(b.name)}</b><small>${esc(b.desc)}</small>${why ? `<small class="why">${why}</small>` : ""}</div><em>💰 ${fmt(b.cost)}</em></button>`;
     }).join("");
     const chips = CATS.map(([c, ic]) => `<button type="button" class="g-cat ${c === lastCat ? "on" : ""}" data-cat="${c}">${ic} ${c}<i>${BUILD_ORDER.filter(id => BUILDINGS[id].group === c).length}</i></button>`).join("");
-    d.querySelector(".g-dlg-card").innerHTML = `<h3>Construir no terreno ${+key.slice(1) + 1}</h3><div class="g-cats">${chips}</div><p class="g-hint">Seu ouro: 🪙 ${fmt(p.gold)}</p><div class="g-opts">${list}</div><div class="g-row"><button type="button" data-x>Cancelar</button></div>`;
+    d.querySelector(".g-dlg-card").innerHTML = `<h3>Construir no terreno ${+key.slice(1) + 1}</h3><div class="g-cats">${chips}</div><p class="g-hint">Seu ouro: 💰 ${fmt(p.gold)}</p><div class="g-opts">${list}</div><div class="g-row"><button type="button" data-x>Cancelar</button></div>`;
     d.querySelectorAll("[data-cat]").forEach(b => b.onclick = () => { lastCat = b.dataset.cat; draw(d); });
     d.querySelectorAll("[data-pick]").forEach(b => b.onclick = () => { closeDialog(); run(() => svc.build(key, b.dataset.pick), "Construído!"); });
   };
@@ -383,14 +383,14 @@ function renderBuildMenu(force) {
     }).join("");
     return `<div class="gb-sec"><div class="gb-head" style="background:${bg};color:${fg}">${label}</div><div class="gb-grid">${items}</div></div>`;
   }).join("");
-  const land = p.slotCount < MAX_SLOTS ? `<button type="button" data-land ${p.gold < landCost ? "class=\"poor\"" : ""}>🏞️ Expandir base · 🪙 ${fmt(landCost)}</button>` : "";
-  const wall = p.walls < MAX_WALL ? `<button type="button" data-wallup ${p.gold < wallC ? "class=\"poor\"" : ""}>🧱 Muralha nível ${p.walls + 1} · 🪙 ${fmt(wallC)}</button>` : "";
+  const land = p.slotCount < MAX_SLOTS ? `<button type="button" data-land ${p.gold < landCost ? "class=\"poor\"" : ""}>🏞️ Expandir base · 💰 ${fmt(landCost)}</button>` : "";
+  const wall = p.walls < MAX_WALL ? `<button type="button" data-wallup ${p.gold < wallC ? "class=\"poor\"" : ""}>🧱 Muralha nível ${p.walls + 1} · 💰 ${fmt(wallC)}</button>` : "";
   m.innerHTML = `<div class="gb-title">🏗️ Construir <small style="font-weight:400;color:#9aa3b8">escolha e clique num terreno</small></div>${sec}<div class="gb-acts">${land}${wall}</div>`;
   m.querySelectorAll("[data-bi]").forEach(b => b.onclick = () => {
     const id = b.dataset.bi, q = svc.projected(), bd = BUILDINGS[id];
     if (placeId === id) { setPlace(""); return; }
     if (isTower(id) && q.towers >= MAX_TOWERS) { toast(`Cada base pode ter no máximo ${MAX_TOWERS} torres.`); return; }
-    if (q.gold < bd.cost) { toast(`Ouro insuficiente: faltam 🪙 ${fmt(bd.cost - q.gold)}.`); return; }
+    if (q.gold < bd.cost) { toast(`Ouro insuficiente: faltam 💰 ${fmt(bd.cost - q.gold)}.`); return; }
     if (G.freeSlots(q) < 1) { toast("Sem terreno livre. Compre mais terreno no menu."); return; }
     setPlace(id);
   });
@@ -424,8 +424,8 @@ function renderTarget() {
     <div><b>Base de ${esc(o.name || "?")} ${o.tag ? `<span class="g-chip">[${esc(o.tag)}]</span>` : ""}</b>
       <div class="gt-chips">${shield ? `<span class="g-chip ok">🛡️ escudo <b data-cd="${o.shieldUntil}"></b></span>` : `<span class="g-chip warn">Sem escudo</span>`}${ally ? `<span class="g-chip ok">🤝 Aliado</span>` : ""}</div></div>
     <button type="button" class="gt-x" data-close aria-label="Fechar">×</button></div>
-    <div class="gt-stats"><div><b>🏹 ${o.towers} / ${MAX_TOWERS}</b><small>torres</small></div><div><b>🧱 nível ${o.walls}</b><small>muralha</small></div><div><b>⚔️ ${fmt(G.powerOf(o.troops))}</b><small>poder das tropas</small></div><div><b>🪙 ~${fmt(loot)}</b><small>saque se vencer</small></div><div><b>🏆 ${o.wins} · 💀 ${o.losses}</b><small>vitórias · derrotas</small></div></div>
-    <div class="gt-acts">${!ally ? `<button type="button" class="atk" data-atk ${why ? "disabled" : ""} title="${esc(why)}">⚔️ Invadir</button>` : `<button type="button" data-gar>🛡️ Enviar tropas de defesa</button><button type="button" data-don>🪙 Doar ouro</button>`}${leader && !o.aid ? `<button type="button" data-inv>🤝 Convidar para aliança</button>` : ""}</div>
+    <div class="gt-stats"><div><b>🏹 ${o.towers} / ${MAX_TOWERS}</b><small>torres</small></div><div><b>🧱 nível ${o.walls}</b><small>muralha</small></div><div><b>⚔️ ${fmt(G.powerOf(o.troops))}</b><small>poder das tropas</small></div><div><b>💰 ~${fmt(loot)}</b><small>saque se vencer</small></div><div><b>🏆 ${o.wins} · 💀 ${o.losses}</b><small>vitórias · derrotas</small></div></div>
+    <div class="gt-acts">${!ally ? `<button type="button" class="atk" data-atk ${why ? "disabled" : ""} title="${esc(why)}">⚔️ Invadir</button>` : `<button type="button" data-gar>🛡️ Enviar tropas de defesa</button><button type="button" data-don>💰 Doar ouro</button>`}${leader && !o.aid ? `<button type="button" data-inv>🤝 Convidar para aliança</button>` : ""}</div>
     <p class="gt-note">${have ? `Você tem ${have} soldado(s) em casa.` : "Você não tem tropas em casa: recrute na aba Exército (☰)."} A base pode ser invadida a qualquer hora, mesmo com o dono offline; o ataque leva ${TRAVEL_MS / 1000} s para chegar.</p>`;
   const uid = o.uid;
   box.querySelector("[data-close]").onclick = () => select("");
