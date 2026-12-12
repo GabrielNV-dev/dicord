@@ -8,7 +8,7 @@ import * as svc from "./gameService.js";
 import * as G from "./gameLogic.js";
 import {
   BUILDINGS, BUILD_ORDER, TROOPS, TROOP_TYPES, CENTER, MAX_SLOTS, MAX_TOWERS, MAX_WALL, TICK_MS,
-  expandCost, wallCost, wallHp, ALLIANCE, TRAVEL_MS, MIN_DONATION, isTower, lotPop
+  expandCost, wallCost, wallHp, ALLIANCE, TRAVEL_MS, MIN_DONATION, isTower, lotPop, BASE_INCOME
 } from "./gameConfig.js";
 
 const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
@@ -156,7 +156,8 @@ function viewIsland(s, p) {
   <div class="g-row">${more}</div>
   <p class="g-hint">🗺️ Toque nos terrenos da ilha para construir, ver ou demolir. Arraste para mover o mapa e use a roda do mouse para dar zoom.</p>
   <div class="g-wall"><div><b>🧱 Muralha nível ${p.walls}</b><small>${p.walls ? `+${fmt(wallHp(p.walls))} HP · absorve todo o dano primeiro` : "Ainda não construída (não ocupa slot)"}</small></div>${wall}</div>
-  <p class="g-hint">Ouro offline rende por até 20 min. Com o cofre cheio a produção para.</p>`;
+  <p class="g-hint">Ouro offline rende por até 20 min. Com o cofre cheio a produção para. Sem nenhum prédio de produção, o Centro rende uma renda básica de ${BASE_INCOME} de ouro por ciclo para você nunca ficar travado.</p>
+  <div class="g-row g-reset"><button type="button" class="danger" data-reset>⚠️ Recomeçar do zero</button></div>`;
 }
 
 /* ---------- aba: Exército ---------- */
@@ -233,6 +234,9 @@ function bind(root) {
   const on = (sel, key, fn) => root.querySelectorAll(sel).forEach(el => el.onclick = () => fn(el.dataset[key], el));
   on("[data-build]", "build", key => pickBuilding(key));
   on("[data-demo]", "demo", key => { if (confirm("Demolir? Não há reembolso.")) run(() => svc.demolish(key), "Prédio demolido"); });
+  on("[data-reset]", "reset", () => showDialog(`<h3>⚠️ Recomeçar do zero?</h3><p class="g-hint">Apaga <b>tudo</b>: prédios, tropas, muralha, terrenos comprados, escudo, placar e a sua aliança. A ilha volta com 🪙 600 e 8 terrenos livres. Não dá para desfazer.</p><div class="g-row"><button type="button" data-x>Cancelar</button><button type="button" class="danger" data-ok>Sim, resetar tudo</button></div>`, d => {
+    d.querySelector("[data-ok]").onclick = () => { closeDialog(); run(svc.resetProgress, "Ilha reiniciada. Boa sorte!"); };
+  }));
   on("[data-expand]", "expand", () => run(svc.expand, "Terreno comprado!"));
   on("[data-wall]", "wall", () => run(svc.upgradeWall, "Muralha reforçada!"));
   on("[data-rec]", "rec", t => qtyDialog(`Recrutar ${TROOPS[t].name}`, [{ key: t, label: `Lotes de ${TROOPS[t].lot} (🪙 ${fmt(TROOPS[t].cost)} cada · ${lotPop(t)} pop)`, max: 20 }],
@@ -251,14 +255,21 @@ function bind(root) {
   on("[data-create]", "create", () => run(() => svc.createAlliance($("al-name").value, $("al-tag").value), "Aliança criada!"));
 }
 
+const CATS = [["Economia", "💰"], ["Habitação", "🏠"], ["Militar", "⚔️"], ["Defesa", "🛡️"]];
+let lastCat = "Economia";
 function pickBuilding(key) {
-  const p = svc.projected(), list = BUILD_ORDER.map(id => {
-    const b = BUILDINGS[id], full = isTower(id) && p.towers >= MAX_TOWERS;
-    return `<button type="button" class="g-opt" data-pick="${id}" ${p.gold < b.cost || full ? "disabled" : ""}><span class="gi">${b.icon}</span><div><b>${esc(b.name)}</b><small>${esc(b.group)} · ${esc(b.desc)}</small></div><em>🪙 ${fmt(b.cost)}</em></button>`;
-  }).join("");
-  showDialog(`<h3>Construir no slot ${+key.slice(1) + 1}</h3><div class="g-opts">${list}</div><div class="g-row"><button type="button" data-x>Cancelar</button></div>`, d => {
+  const draw = d => {
+    const p = svc.projected(), list = BUILD_ORDER.filter(id => BUILDINGS[id].group === lastCat).map(id => {
+      const b = BUILDINGS[id], full = isTower(id) && p.towers >= MAX_TOWERS, poor = p.gold < b.cost;
+      const why = full ? `Limite de ${MAX_TOWERS} torres` : poor ? `Faltam 🪙 ${fmt(b.cost - p.gold)}` : "";
+      return `<button type="button" class="g-opt" data-pick="${id}" ${poor || full ? "disabled" : ""}><span class="gi">${b.icon}</span><div><b>${esc(b.name)}</b><small>${esc(b.desc)}</small>${why ? `<small class="why">${why}</small>` : ""}</div><em>🪙 ${fmt(b.cost)}</em></button>`;
+    }).join("");
+    const chips = CATS.map(([c, ic]) => `<button type="button" class="g-cat ${c === lastCat ? "on" : ""}" data-cat="${c}">${ic} ${c}<i>${BUILD_ORDER.filter(id => BUILDINGS[id].group === c).length}</i></button>`).join("");
+    d.querySelector(".g-dlg-card").innerHTML = `<h3>Construir no terreno ${+key.slice(1) + 1}</h3><div class="g-cats">${chips}</div><p class="g-hint">Seu ouro: 🪙 ${fmt(p.gold)}</p><div class="g-opts">${list}</div><div class="g-row"><button type="button" data-x>Cancelar</button></div>`;
+    d.querySelectorAll("[data-cat]").forEach(b => b.onclick = () => { lastCat = b.dataset.cat; draw(d); });
     d.querySelectorAll("[data-pick]").forEach(b => b.onclick = () => { closeDialog(); run(() => svc.build(key, b.dataset.pick), "Construído!"); });
-  });
+  };
+  showDialog("", draw);
 }
 
 /** Seletor de quantidades (aceita mais de um campo). */

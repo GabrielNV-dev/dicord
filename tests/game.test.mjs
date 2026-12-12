@@ -11,7 +11,7 @@ const T0 = 1_000_000;
 
 t("ilha nova: 600 ouro, 8 slots, centro dá 10 vagas e cofre 2.500", () => {
   const i = L.newIsland("a", T0);
-  assert.equal(i.gold, 600); assert.equal(i.slotCount, 8); assert.equal(i.cap, 2500); assert.equal(i.popCap, 10); assert.equal(i.rate, 0);
+  assert.equal(i.gold, 600); assert.equal(i.slotCount, 8); assert.equal(i.cap, 2500); assert.equal(i.popCap, 10); assert.equal(i.rate, 20);
   assert.equal(Object.keys(i.slots).length, 8);
 });
 t("construir: custo, produção e cofre", () => {
@@ -53,7 +53,7 @@ t("expansão de terreno até 16 e demolição liberam slots", () => {
   assert.equal(i.slotCount, 16);
   i.gold = 8000; throws(() => L.expand(i, T0), /máximo/);
   i.slots.s5 = "farm"; L.derive(i); i.gold = 10; i = L.demolish(i, "s5", T0);
-  assert.equal(i.slots.s5, ""); assert.equal(i.rate, 0);
+  assert.equal(i.slots.s5, ""); assert.equal(i.rate, 20);
   // com pouco cofre, a expansão cara não cabe: é preciso construir bancos antes
   const p = L.newIsland("p", T0); p.slotCount = 15; for (let k = 8; k < 15; k++) p.slots["s" + k] = ""; p.gold = 2500;
   throws(() => L.expand(p, T0), /insuficiente/);
@@ -139,4 +139,14 @@ t("defensor: saque 25%, escudo de 15 min e reparo de 3 min", () => {
   assert.equal(L.defenseOf(h, T0 + 1000).towers.length, 0);
   assert.equal(L.defenseOf(h, T0 + 3 * 60e3).towers.length, 1);
 });
+t("sem prédio de produção a renda básica evita travar o jogo", () => {
+  let i = L.newIsland("a", 0);
+  i = L.build(i, "s0", "house", 0); i = L.demolish(i, "s0", 0);       // gastou 400 e perdeu a casa
+  assert.equal(i.gold, 200);
+  i = L.settle(i, 15000 * 21);                                         // ~5 min de renda básica
+  assert.ok(i.gold >= 600, "volta a poder comprar uma fazenda");
+  i = L.build(i, "s0", "farm", 15000 * 21);
+  assert.equal(i.rate, 120, "com fazenda a renda básica some");
+});
+
 console.log(`\n${n} testes passaram`);

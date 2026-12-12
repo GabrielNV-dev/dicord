@@ -31,11 +31,11 @@ await ok("ataque: viagem de 30 s, batalha, saque e escudo", async () => {
   skew += 31000; await sleep(2500);
   assert.ok(!raw.has("attacks/" + id), "ataque resolvido");
   const b = raw.get("battles/" + id); assert.ok(b && b.won, "vitória");
-  assert.equal(b.loot, 150);
+  
   await sleep(1500);
   const a = raw.get("islands/A"), d = raw.get("islands/B");
-  assert.equal(a.out.base, 0); assert.equal(a.troops.base, 10); assert.equal(a.gold, gold0 + 150);
-  assert.equal(d.gold, 450); assert.ok(d.shieldUntil > Date.now());
+  assert.equal(a.out.base, 0); assert.equal(a.troops.base, 10); assert.ok(a.gold >= gold0 + b.loot, "saque entrou no cofre");
+  assert.equal(b.loot, Math.floor((d.gold + b.loot) * 0.25), "saque = 25% do cofre"); assert.ok(d.shieldUntil > Date.now());
   assert.equal(raw.get("battles/" + id).claimed, true);
   await assert.rejects(() => svc.sendAttack("B", { base: 1 }), /escudo/);
 });
@@ -77,5 +77,14 @@ await ok("ataque contra ilha com guarnição aliada: baixas e relatório para to
   const g = raw.get("garrisons/B_A");
   assert.equal(g.troops.base, 4 - (b.garrLosses.A?.base ?? 0));
   console.log("   resultado:", b.won ? "atacante venceu" : "defesa segurou", "| baixas guarnição:", JSON.stringify(b.garrLosses));
+});
+await ok("resetar progresso: bloqueia com tropas fora e depois volta ao estado inicial", async () => {
+  await as("C", "Caio");
+  const c = raw.get("islands/C"); c.out.base = 3;
+  await assert.rejects(() => svc.resetProgress(), /fora/);
+  c.out.base = 0;
+  await svc.resetProgress();
+  const i = raw.get("islands/C");
+  assert.equal(i.gold, 600); assert.equal(i.troops.base, 0); assert.equal(i.slots.s0, ""); assert.equal(i.wins, 0); assert.equal(i.walls, 0);
 });
 svc.stopGame(); process.exit(process.exitCode || 0);

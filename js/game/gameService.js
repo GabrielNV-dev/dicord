@@ -463,3 +463,17 @@ export async function kickMember(targetUid) {
     tx.update(allyRef(aid), { members: a.members.filter(m => m !== targetUid), names });
   });
 }
+
+/* ---------- recomeçar do zero ---------- */
+export async function resetProgress() {
+  const uid = me();
+  if (S.attacksIn.length || S.attacksOut.length) bad("Espere os ataques em andamento terminarem para resetar.");
+  if (S.island && G.sumTroops(S.island.out) > 0) bad("Chame de volta as tropas que estão fora (ataque ou guarnição) antes de resetar.");
+  if (S.island?.aid) await leaveAlliance();            // a aliança é parte do progresso: sai antes
+  await runTransaction(db, async tx => {
+    const s = await tx.get(islRef(uid));
+    if (!s.exists()) bad("Sua ilha ainda não foi criada.");
+    if (G.sumTroops(fromDoc(s.data()).out) > 0) bad("Há tropas fora de casa. Chame-as de volta primeiro.");
+    tx.update(islRef(uid), docOf(G.newIsland(state.me.username, now())));   // ouro 600, 8 slots vazios, sem tropas, muralha, escudo ou placar
+  });
+}

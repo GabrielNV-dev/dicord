@@ -6,6 +6,7 @@ export const OFFLINE_CAP_MS = 20 * 60 * 1000; // ganho offline limitado a 20 min
 export const MAX_TICKS = OFFLINE_CAP_MS / TICK_MS; // 80
 
 export const START_GOLD = 600;
+export const BASE_INCOME = 20;   // renda básica do Centro: só vale enquanto não há NENHUM prédio de produção (evita ficar travado sem ouro)
 export const BASE_SLOTS = 8;
 export const MAX_SLOTS = 16;
 export const CENTER = { id: "center", name: "Centro da Ilha", icon: "🏛️", pop: 10, vault: 2500 }; // vem de graça, não ocupa slot

@@ -4,8 +4,7 @@
 import {
   TICK_MS, OFFLINE_CAP_MS, MAX_TICKS, START_GOLD, BASE_SLOTS, MAX_SLOTS, CENTER, expandCost,
   MAX_TOWERS, MAX_WALL, wallCost, SHIELD_MS, REPAIR_MS, ALLIANCE, MIN_DONATION,
-  BUILDINGS, TROOPS, TROOP_TYPES, lotPop, isTower
-} from "./gameConfig.js";
+  BUILDINGS, TROOPS, TROOP_TYPES, lotPop, isTower, BASE_INCOME } from "./gameConfig.js";
 
 export class GameError extends Error {}
 const fail = msg => { throw new GameError(msg); };
@@ -35,7 +34,7 @@ export function derive(isl) {
     rate += b.gold || 0; cap += b.vault || 0; popCap += b.pop || 0;
     if (b.tower) towers++;
   }
-  isl.rate = rate; isl.cap = cap; isl.popCap = popCap; isl.towers = towers;
+  isl.rate = rate > 0 ? rate : BASE_INCOME; isl.cap = cap; isl.popCap = popCap; isl.towers = towers;
   isl.pop = troopPop(isl.troops) + troopPop(isl.out);
   return isl;
 }
