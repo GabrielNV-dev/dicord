@@ -9,7 +9,7 @@ import * as svc from "./gameService.js";
 import * as G from "./gameLogic.js";
 import {
   BUILDINGS, BUILD_ORDER, TROOPS, TROOP_TYPES, CENTER, MAX_SLOTS, MAX_TOWERS, MAX_WALL, TICK_MS,
-  expandCost, sideOf, wallCost, wallHp, ALLIANCE, TRAVEL_MS, MIN_DONATION, isTower, lotPop, BUILD_SECONDS, MAX_BUILDERS, BUILDER_COST, BASE_INCOME, LOOT_PCT
+  expandCost, sideOf, wallCost, wallHp, ALLIANCE, TRAVEL_MS, MIN_DONATION, isTower, lotPop, BUILD_SECONDS, MAX_BUILDERS, BUILDER_COST, BATTLE_MS, BASE_INCOME, LOOT_PCT
 } from "./gameConfig.js";
 
 const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
@@ -72,12 +72,14 @@ export function initGame() {
   const wb = document.createElement("button");
   wb.type = "button"; wb.id = "gb-workers"; wb.className = "gw-toggle"; wb.textContent = "👷 Construtores";
   wb.onclick = openWorkers; $("game-build").prepend(wb);
+  const rb = wb.cloneNode(); rb.id = "gb-range"; rb.textContent = "🎯 Alcance das defesas";
+  rb.onclick = () => { showRange = !showRange; }; $("game-build").prepend(rb);
   $("gb-toggle").addEventListener("click", () => toggleBuildMenu());
   $("game-panel-toggle").addEventListener("click", () => { $("game").classList.toggle("no-panel"); setTimeout(resizeWorld, 0); });
   $("game-tabs").innerHTML = TABS.map(([id, label]) => `<button type="button" class="gtab" data-tab="${id}">${label}<i class="gbadge hidden" id="gb-${id}"></i></button>`).join("");
   $("game-tabs").addEventListener("click", e => { const b = e.target.closest("[data-tab]"); if (b) { tab = b.dataset.tab; if (tab === "players") svc.loadPlayers().then(render).catch(() => {}); render(); } });
 
-  initWorld($("game-canvas"), () => ({ p: svc.projected(), uid: state.me?.uid, others: g().players, allies: new Set(g().alliance?.members || []), selected, place: placeId, pick: hexPick,
+  initWorld($("game-canvas"), () => ({ p: svc.projected(), uid: state.me?.uid, others: g().players, allies: new Set(g().alliance?.members || []), selected, place: placeId, watching, showRange, pick: hexPick,
       attacksIn: g().attacksIn, attacksOut: g().attacksOut, now: svc.now }), {
     mini: $("game-mini"),
     panelW: () => ($("game").classList.contains("no-panel") || innerWidth < 800 ? 0 : $("game-panel").offsetWidth + 24),
@@ -111,6 +113,7 @@ function open(t) {
   resetView(); startWorld(); resizeWorld();
   refreshPlayers(); clearInterval(playersTimer); playersTimer = setInterval(refreshPlayers, 45000);
   render(); renderAvatars(); renderTarget(); renderBuildMenu(true);
+  setTimeout(missedBattle, 1200);
 }
 function close() {
   closeDialog(); setPlace(""); select(""); clearInterval(playersTimer); playersTimer = null;
@@ -145,6 +148,23 @@ function chooseHex(c, r) {
   hexPick = { c, r };
 }
 
+let showRange = true, watching = [];
+const seenKey = () => "papo-battle-seen:" + state.me.uid;
+function watch(b) {
+  watching = [...watching.filter(w => w.b.id !== b.id && performance.now() - w.t0 < BATTLE_MS), { b, t0: performance.now() }];
+  if ($("game").classList.contains("hidden")) return;
+  focusIsland(b.defender);
+}
+/** Atacaram enquanto a pessoa estava fora? Passa o replay da última batalha. */
+function missedBattle() {
+  const b = g().battles.find(x => x.defender === state.me.uid && !x.bounced);
+  try {
+    if (!b || localStorage.getItem(seenKey()) === b.id) return;
+    localStorage.setItem(seenKey(), b.id);
+  } catch (e) { return; }
+  if (svc.now() - b.atMs < 86400e3) { toast(`⚔️ ${b.attackerName} atacou sua base. Veja o replay!`, 6000); watch(b); }
+}
+
 let workersBox = null, workersSig = "";
 function openWorkers() {
   showDialog("", d => { workersBox = d; workersSig = ""; drawWorkers(); });
@@ -173,8 +193,13 @@ function announceBattle(b) {
   else if (mine) msg = b.won ? `🏆 Vitória sobre ${b.defenderName}! Saque: ${fmt(b.loot)} 💰` : `💀 Derrota contra ${b.defenderName}.`;
   else if (b.defender === me) msg = b.won ? `💥 ${b.attackerName} venceu e levou ${fmt(b.loot)} 💰` : `🛡️ Você defendeu a base contra ${b.attackerName}!`;
   else msg = b.won ? `🤝 ${b.attackerName} derrotou ${b.defenderName}, onde suas tropas defendiam.` : `🤝 Suas tropas ajudaram a defender ${b.defenderName}.`;
-  toast(msg, 6000); notify("Papo · Bases", msg);
-  if (!b.bounced) floatAt(b.defender, b.won ? "💥" : "🛡️");
+  const show = () => { toast(msg, 6000); notify("Papo · Bases", msg); };
+  if (b.bounced) show();
+  else {
+    if (b.defender === me && !$("game").classList.contains("hidden")) { try { localStorage.setItem(seenKey(), b.id); } catch (e) { /* ignora */ } }
+    toast(`⚔️ Batalha ao vivo: ${b.attackerName} contra ${b.defenderName}`, 4000);
+    watch(b); setTimeout(show, BATTLE_MS);
+  }
   refreshPlayers();
 }
 
@@ -283,6 +308,7 @@ function viewHistory(s) {
     const title = b.bounced ? "🛡️ Ataque barrado" : role === "att" ? (b.won ? "🏆 Vitória no ataque" : "💀 Derrota no ataque") : role === "def" ? (b.won ? "💥 Ilha invadida" : "🛡️ Defesa bem-sucedida") : "🤝 Guarnição aliada";
     return `<details class="g-battle ${win ? "w" : "l"}"><summary><b>${title}</b> · ${esc(b.attackerName)} ➜ ${esc(b.defenderName)} <small>${ago(b.atMs)}</small>${b.loot ? ` <span class="g-chip">💰 ${fmt(b.loot)}</span>` : ""}</summary>
       <div class="g-log">${(b.log || []).map(l => `<p>${esc(l)}</p>`).join("")}
+      ${b.bounced ? "" : `<button type="button" data-watch="${b.id}">▶ Assistir</button>`}
       <p>Enviadas: ${troopLine(b.sent)} · Sobreviventes: ${troopLine(b.survivors)}</p>
       <p>Perdas da defesa: ${troopLine(b.defLosses)}${b.destroyed?.length ? ` · torres em reparo: ${b.destroyed.length}` : ""}</p></div></details>`;
   }).join("");
@@ -302,6 +328,7 @@ function bind(root) {
   on("[data-rec]", "rec", t => qtyDialog(`Recrutar ${TROOPS[t].name}`, [{ key: t, label: `Lotes de ${TROOPS[t].lot} (💰 ${fmt(TROOPS[t].cost)} cada · ${lotPop(t)} pop)`, max: 20 }],
     v => run(() => svc.recruit(t, v[t]), "Tropas recrutadas!")));
   on("[data-recall]", "recall", h => run(() => svc.recallGarrison(h), "Tropas voltaram para casa"));
+  on("[data-watch]", "watch", id => { const b = g().battles.find(x => x.id === id); if (!b) return; $("game").classList.add("no-panel"); setTimeout(() => { resizeWorld(); watch(b); }, 0); });
   on("[data-reload]", "reload", () => refreshPlayers());
   on("[data-view]", "view", u => { select(u, true); if (innerWidth < 800) { $("game").classList.add("no-panel"); setTimeout(resizeWorld, 0); } });
   on("[data-atk]", "atk", u => troopDialog("Atacar", u, v => run(() => svc.sendAttack(u, v), "Tropas a caminho! Chegam em 30 s.")));

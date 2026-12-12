@@ -1,7 +1,7 @@
 // Mundo do jogo: um mar com a SUA ilha no centro e as ilhas dos outros jogadores em volta,
 // tudo em hexágonos, vista inclinada, desenhado em canvas. Só desenha e detecta toques;
 // os dados vêm de fora (getData) e as ações voltam por hooks.
-import { BUILDINGS, isTower, TRAVEL_MS, sideOf, BUILD_SECONDS } from "./gameConfig.js";
+import { BUILDINGS, isTower, TRAVEL_MS, sideOf, BUILD_SECONDS, TOWER_RANGE, BATTLE_MS } from "./gameConfig.js";
 import { TILT, S, MAP, cellPx, pxCell, SLOT_OFF, foundError, ownerColor } from "./gameLayout.js";
 
 const TW = 96, TH = 48;   // medidas dos desenhos isométricos dos prédios (1 unidade = 1 hexágono)
@@ -147,10 +147,53 @@ function preview(hq, others) {
   hex(x, y, null, "#ffd23f", .8, 4);
 }
 
+const cube = (q, r) => [q, r - (q - (q & 1)) / 2];
+const hexDist = (a, b) => { const [ax, az] = cube(a.c, a.r), [bx, bz] = cube(b.c, b.r), dx = ax - bx, dz = az - bz; return Math.max(Math.abs(dx), Math.abs(dz), Math.abs(dx + dz)); };
+function range(at, n) {
+  for (let q = at.c - n; q <= at.c + n; q++) for (let r = at.r - n - 1; r <= at.r + n + 1; r++)
+    if (hexDist(at, { c: q, r }) <= n) hex(...cellPx(q, r), "rgba(255,60,40,.17)", "rgba(190,30,20,.35)", .9);
+}
+
+/** Batalha ao vivo: tropas avançam, as torres atiram em quem entra no alcance. */
+function battles(d, t) {
+  for (const { b, t0 } of d.watching || []) {
+    const p = (t - t0) / BATTLE_MS, base = bases(d).find(x => x.uid === b.defender);
+    if (p < 0 || p > 1 || !base) continue;
+    const sum = o => Object.values(o || {}).reduce((s, v) => s + (v | 0), 0), total = sum(b.sent);
+    if (!total) continue;
+    const n = Math.min(24, total), alive = Math.round(sum(b.survivors) * n / total), [hx, hy] = cellPx(base.isl.hq.c, base.isl.hq.r);
+    const kinds = Object.keys(TROOP_COL).flatMap(k => Array(Math.ceil((b.sent[k] | 0) * n / total)).fill(k));
+    const units = [];
+    for (let i = 0; i < n; i++) {
+      const walk = Math.min(1, p / .75), dist = 420 - 340 * walk, a = 2.3 + (i % 8) * .22;
+      const x = hx + Math.cos(a) * (dist + (i % 3) * 22), y = hy + Math.sin(a) * (dist + (i % 3) * 22) * TILT;
+      const dies = i >= alive ? .2 + .6 * (i - alive + 1) / (n - alive + 1) : 2;
+      if (p < dies) { units.push([x, y]); c.save(); c.translate(x, y); soldier(c, 0, 0, TROOP_COL[kinds[i] || "base"], t, i); c.restore(); }
+      else if (p < dies + .05) { c.font = "20px sans-serif"; c.textAlign = "center"; c.fillText("💥", x, y); }
+    }
+    for (const q of cellsOf(base.isl)) {
+      const key = "s" + q.i, id = base.isl.slots?.[key], reach = TOWER_RANGE[id];
+      if (!reach || base.isl.jobs?.[key] || ((base.isl.repair?.[key] || 0) > d.now() && !b.destroyed?.includes(key))) continue;
+      if (p > .8 && b.destroyed?.includes(key)) { const [x, y] = cellPx(q.c, q.r); c.font = "30px sans-serif"; c.textAlign = "center"; c.fillText("🔥", x, y - 20); continue; }
+      const [x, y] = cellPx(q.c, q.r), target = units.find(([ux, uy]) => Math.hypot(ux - x, (uy - y) / TILT) <= reach * 80 + 40);
+      const shot = (t / 450 + q.i * .37) % 1;
+      if (target && shot < .55) { const k = shot / .55, sx = x + (target[0] - x) * k, sy = y - 45 + (target[1] - y + 45) * k; line(c, [sx, sy], [sx + (target[0] - x) * .08, sy + (target[1] - y + 45) * .08], id === "tower_cannon" ? "#222" : "#fff1a8", id === "tower_cannon" ? 7 : 3); }
+    }
+    c.font = "bold 18px sans-serif"; c.textAlign = "center"; c.lineWidth = 4; c.strokeStyle = "rgba(0,0,0,.7)"; c.fillStyle = "#fff";
+    const label = p < .85 ? `⚔️ ${b.attackerName} atacando · AO VIVO` : b.won ? `🏆 ${b.attackerName} venceu` : "🛡️ A defesa segurou";
+    c.strokeText(label, hx, hy - 190); c.fillText(label, hx, hy - 190);
+  }
+}
+
 function drawBase(b, d, t, now, lite) {
   const { isl, uid, mine } = b, col = mine ? "#ffffff" : ownerColor(uid), cells = cellsOf(isl), own = new Set(cells.map(q => q.c + "," + q.r));
   cells.sort((a, z) => cellPx(a.c, a.r)[1] - cellPx(z.c, z.r)[1]);
   for (const q of cells) hex(...cellPx(q.c, q.r), "#a9d77c", "rgba(60,100,30,.35)", .96);
+  if (!lite && (mine ? d.showRange : d.selected === uid)) for (const q of cells) {
+    const n = TOWER_RANGE[isl.slots?.["s" + q.i]];
+    if (q.i >= 0 && n) range(q, n);
+  }
+  if (mine && TOWER_RANGE[d.place] && hover && own.has(hover.c + "," + hover.r)) range(hover, TOWER_RANGE[d.place]);
   // cerca da prot; vira muralha conforme o nível
   const H1 = isl.walls * 5;
   for (const q of cells) {
@@ -209,6 +252,7 @@ function frame(t) {
     const cand = d.p.hq ? null : d.pick || hover;
     if (cand) preview(cand, d.others || []);
     marches(d);
+    battles(d, t);
     floats = floats.filter(f => t - f.t0 < 1800);
     for (const f of floats) { const a = (t - f.t0) / 1800, [x, y] = center(f.uid); c.globalAlpha = Math.max(0, 1 - a); c.font = "bold 22px sans-serif"; c.textAlign = "center"; c.fillStyle = "#ffd34d"; c.fillText(f.text, x, y - 70 - a * 60); c.globalAlpha = 1; }
   }

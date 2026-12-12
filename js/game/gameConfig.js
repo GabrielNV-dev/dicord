@@ -62,3 +62,6 @@ export const lotPop = t => TROOPS[t].lot * TROOPS[t].pop;
 export const BUILD_SECONDS = { house: 45, farm: 60, cabin: 90, tower_archer: 90, bank: 120, college: 150, mine: 180, tower_cannon: 180, camp: 240, apartment: 300, tower_sentinel: 360, oil: 480 };
 export const MAX_BUILDERS = 4;   // formados na Faculdade, além do Mestre de obras que todo mundo tem
 export const BUILDER_COST = 400;
+
+export const TOWER_RANGE = { tower_archer: 2, tower_cannon: 2, tower_sentinel: 3 }; // hexágonos (por enquanto só visual)
+export const BATTLE_MS = 20000; // duração da batalha na tela
