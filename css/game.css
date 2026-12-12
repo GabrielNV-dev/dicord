@@ -1,0 +1,65 @@
+/* Ilhas (jogo): usa os mesmos tokens do tema do Papo */
+.game-card{width:min(860px,96vw);max-height:92vh;display:flex;flex-direction:column;position:relative;overflow:hidden}
+.game-card .modal-head{gap:12px}
+.g-gold{margin-left:auto;display:flex;flex-direction:column;align-items:flex-end;line-height:1.2}
+.g-gold b{font-size:16px}.g-gold small{color:var(--muted);font-size:11px}
+.game-tabs{display:flex;gap:4px;padding:0 12px;border-bottom:1px solid var(--line);overflow-x:auto;flex:none}
+.gtab{background:none;border:0;border-bottom:2px solid transparent;color:var(--muted);padding:10px 12px;cursor:pointer;white-space:nowrap;font:inherit;position:relative}
+.gtab:hover{color:var(--text)}.gtab.on{color:var(--text);border-bottom-color:var(--accent)}
+.gbadge{background:var(--danger);color:#fff;border-radius:9px;font-style:normal;font-size:11px;padding:0 6px;margin-left:6px}
+.game-body{padding:14px 16px 18px;overflow-y:auto;flex:1;min-height:340px}
+.game-body h3,.game-body h4{margin:14px 0 8px}
+.g-empty{color:var(--muted);text-align:center;padding:40px 0}
+.g-hint{color:var(--muted);font-size:12.5px;margin:10px 0}
+.g-row{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin:10px 0}
+.g-chip{background:var(--panel2);border:1px solid var(--line);border-radius:999px;padding:2px 10px;font-size:12px}
+.g-chip.ok{border-color:#3ba55d;color:#57d28a}.g-chip.warn{color:var(--muted)}
+.g-stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:8px}
+.g-stat{background:var(--panel2);border:1px solid var(--line);border-radius:10px;padding:8px 12px;display:flex;flex-direction:column}
+.g-stat small{color:var(--muted);font-size:11.5px}
+.g-center{display:flex;gap:12px;align-items:center;background:var(--panel2);border:1px dashed var(--accent);border-radius:12px;padding:10px 14px;margin:12px 0}
+.g-center small,.g-wall small{display:block;color:var(--muted);font-size:12px}
+.gi{font-size:26px;line-height:1}
+.g-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:10px}
+.g-slot{background:var(--panel2);border:1px solid var(--line);border-radius:12px;padding:10px;display:flex;flex-direction:column;gap:4px;align-items:flex-start;text-align:left;color:var(--text);font:inherit;min-height:112px}
+.g-slot small{color:var(--muted);font-size:11.5px}
+.g-slot.empty,.g-slot.buy{cursor:pointer;border-style:dashed;align-items:center;justify-content:center;text-align:center}
+.g-slot.empty:hover,.g-slot.buy:hover{border-color:var(--accent);background:var(--hover)}
+.g-slot.tw{border-color:#c0762a}.g-slot.rep{opacity:.55;filter:grayscale(.6)}
+.g-slot .link{margin-top:auto;font-size:12px;padding:0;background:none;border:0;cursor:pointer}
+.g-slot .danger,.link.danger{color:var(--danger)}
+.g-wall{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;background:var(--panel2);border:1px solid var(--line);border-radius:12px;padding:10px 14px;margin-top:12px}
+.g-troops{display:grid;gap:8px}
+.g-troop{display:flex;gap:12px;align-items:center;background:var(--panel2);border:1px solid var(--line);border-radius:12px;padding:10px 14px}
+.g-troop.lock{opacity:.6}.gt-info{flex:1;display:flex;flex-direction:column;gap:2px}
+.gt-info small,.gt-lock{color:var(--muted);font-size:12px}
+.g-line{padding:8px 10px;border-bottom:1px solid var(--line);display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.g-line button{margin-left:auto}
+.g-player{background:var(--panel2);border:1px solid var(--line);border-radius:12px;padding:10px 14px;margin:8px 0}
+.gp-top{display:flex;gap:8px;align-items:center;flex-wrap:wrap}.g-player small{color:var(--muted)}
+.gp-acts{display:flex;gap:6px;flex-wrap:wrap;margin-top:8px}
+.g-player button:disabled{opacity:.45;cursor:not-allowed}
+.g-form{display:flex;gap:8px;flex-wrap:wrap}.g-form input{flex:1;min-width:120px;background:var(--input);color:var(--text);border:1px solid var(--line);border-radius:8px;padding:8px 10px}
+.g-ally-head{display:flex;align-items:baseline;gap:10px}.g-ally-head h3{margin:0}
+.g-battle{background:var(--panel2);border:1px solid var(--line);border-left:4px solid var(--muted);border-radius:10px;margin:8px 0;padding:8px 12px}
+.g-battle.w{border-left-color:#3ba55d}.g-battle.l{border-left-color:var(--danger)}
+.g-battle summary{cursor:pointer}.g-battle small{color:var(--muted);margin-left:6px}
+.g-log{margin-top:8px;font-size:13px}.g-log p{margin:4px 0;color:var(--muted)}
+/* janelinha interna (construir, escolher tropas, doar) */
+.g-dialog{position:absolute;inset:0;background:rgba(0,0,0,.55);display:flex;align-items:center;justify-content:center;padding:16px;z-index:5}
+.g-dlg-card{box-sizing:border-box;background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:16px;width:min(460px,100%);max-height:100%;overflow:auto}
+.g-dlg-card h3{margin:0 0 10px}
+.g-opts{display:grid;gap:6px}
+.g-opt{display:flex;gap:10px;align-items:center;text-align:left;background:var(--panel2);border:1px solid var(--line);border-radius:10px;padding:8px 10px;color:var(--text);cursor:pointer;font:inherit}
+.g-opt div{flex:1;display:flex;flex-direction:column}.g-opt small{color:var(--muted);font-size:12px}.g-opt em{font-style:normal;white-space:nowrap}
+.g-opt:hover:not(:disabled){border-color:var(--accent)}.g-opt:disabled{opacity:.45;cursor:not-allowed}
+.g-qty{display:flex;justify-content:space-between;align-items:center;gap:10px;margin:8px 0}
+.g-qty input{width:90px;background:var(--input);color:var(--text);border:1px solid var(--line);border-radius:8px;padding:6px 8px}
+/* aviso de ataque: sempre visível, mesmo com a janela fechada */
+.game-alert{position:fixed;top:10px;left:50%;transform:translateX(-50%);z-index:90;display:flex;flex-direction:column;gap:6px;max-width:94vw}
+.ga-row{background:var(--danger);color:#fff;border-radius:10px;padding:8px 14px;box-shadow:0 6px 20px rgba(0,0,0,.4);animation:ga-pulse 1.2s infinite}
+.ga-row .link{color:#fff;text-decoration:underline;margin-left:10px;background:none;border:0;cursor:pointer}
+#open-game.alert{outline:2px solid var(--danger);animation:ga-pulse 1.2s infinite}
+@keyframes ga-pulse{50%{filter:brightness(1.25)}}
+@media (prefers-reduced-motion:reduce){.ga-row,#open-game.alert{animation:none}}
+@media (max-width:600px){.game-card{max-height:100vh;width:100vw;border-radius:0}.g-grid{grid-template-columns:repeat(2,1fr)}}

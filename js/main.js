@@ -17,6 +17,8 @@ import { initGroups, startGroups, stopGroups } from "./groups.js";
 import { initServers, startServers, stopServers } from "./servers.js";
 import { initProfileView } from "./profile-view.js";
 import { initStats, startStats, stopStats, flush as flushStats } from "./stats.js";
+import { initGame } from "./game/gameUI.js";
+import { startGame, stopGame } from "./game/gameService.js";
 import { initActivities, startActivities, stopActivities } from "./activity.js";
 
 initTheme();
@@ -37,11 +39,12 @@ initGroups();
 initServers();
 initProfileView();
 initActivities();
+initGame();
 initAudioExtras();
 closeChat();
 
 initAuth({
-  onLogin() { setTab("online"); startSocial(); startFriends(); startCalls(); startGroups(); startServers(); startActivities(); startStats(); },
-  onLogout() { stopStats(); stopActivities(); stopSoundboard(); stopServers(); stopGroups(); stopCalls(); stopLoop("ring"); stopLoop("wait"); closeChat(true); stopFriends(); stopSocial(); },
+  onLogin() { setTab("online"); startSocial(); startFriends(); startCalls(); startGroups(); startServers(); startActivities(); startStats(); startGame(); },
+  onLogout() { stopGame(); stopStats(); stopActivities(); stopSoundboard(); stopServers(); stopGroups(); stopCalls(); stopLoop("ring"); stopLoop("wait"); closeChat(true); stopFriends(); stopSocial(); },
   beforeLogout: async () => { await hangup(); await flushStats(); await goOffline(); }
 });

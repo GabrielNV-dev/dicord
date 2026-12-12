@@ -40,6 +40,7 @@
 <link rel="stylesheet" href="css/frames.css">
 <link rel="stylesheet" href="css/profile-style.css">
 <link rel="stylesheet" href="css/gifs.css">
+<link rel="stylesheet" href="css/game.css">
 <link rel="stylesheet" href="css/mobile.css">
 <!-- aplica o tema salvo antes da página aparecer (evita piscar) -->
 <script src="js/theme-init.js"></script>
@@ -104,6 +105,7 @@
     <div id="server-list"></div>
     <button type="button" class="rail-btn add-server" id="add-server" aria-label="Adicionar um servidor" title="Adicionar um servidor"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></button>
     <button type="button" class="rail-btn add-server" id="explore-servers" aria-label="Explorar servidores públicos" title="Explorar servidores"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="m15.5 8.5-2 5-5 2 2-5z"/></svg></button>
+    <button type="button" class="rail-btn add-server" id="open-game" aria-label="Ilhas (jogo)" title="Ilhas — jogo de estratégia"><span aria-hidden="true" style="font-size:20px">🏝️</span></button>
   </nav>
 
   <aside>
@@ -305,6 +307,14 @@
 <div id="friend-menu" class="hidden" role="menu"></div>
 
 <!-- APARÊNCIA -->
+<div id="game-alert" class="game-alert hidden" role="alert"></div>
+<div id="game" class="modal hidden" role="dialog" aria-modal="true" aria-label="Ilhas">
+  <div class="modal-card game-card">
+    <div class="modal-head"><h2>🏝️ Ilhas</h2><span class="g-gold"><b id="game-gold">🪙 0</b><small id="game-next"></small></span><button class="icon" type="button" data-close aria-label="Fechar"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 6 6 18M6 6l12 12"/></svg></button></div>
+    <div id="game-tabs" class="game-tabs"></div>
+    <div id="game-body" class="game-body"></div>
+  </div>
+</div>
 <div id="settings" class="modal hidden" role="dialog" aria-modal="true" aria-labelledby="st-title">
   <div class="modal-card">
     <div class="modal-head">

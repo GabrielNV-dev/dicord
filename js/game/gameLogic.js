@@ -1,0 +1,219 @@
+// Regras do jogo (puras, sem Firebase): recebem a ilha e devolvem a ilha nova ou
+// lançam GameError com a mensagem para o jogador. É aqui que se valida saldo, slots,
+// população, limite de torres, escudo e aliança ANTES de qualquer gravação.
+import {
+  TICK_MS, OFFLINE_CAP_MS, MAX_TICKS, START_GOLD, BASE_SLOTS, MAX_SLOTS, CENTER, expandCost,
+  MAX_TOWERS, MAX_WALL, wallCost, SHIELD_MS, REPAIR_MS, ALLIANCE, MIN_DONATION,
+  BUILDINGS, TROOPS, TROOP_TYPES, lotPop, isTower
+} from "./gameConfig.js";
+
+export class GameError extends Error {}
+const fail = msg => { throw new GameError(msg); };
+
+export const slotKey = i => "s" + i;
+export const zeroTroops = () => ({ base: 0, archer: 0, heavy: 0, sniper: 0 });
+export const sumTroops = t => TROOP_TYPES.reduce((n, k) => n + (t?.[k] | 0), 0);
+export const troopPop = t => TROOP_TYPES.reduce((n, k) => n + (t?.[k] | 0) * TROOPS[k].pop, 0);
+const clone = o => structuredClone(o);
+
+/** Ilha nova: 600 de ouro, 8 slots livres e o Centro da Ilha (de graça). */
+export function newIsland(name, now) {
+  const slots = {};
+  for (let i = 0; i < BASE_SLOTS; i++) slots[slotKey(i)] = "";
+  return derive({
+    name, tag: "", aid: "", gold: START_GOLD, goldAt: now, slotCount: BASE_SLOTS, slots, walls: 0,
+    troops: zeroTroops(), out: zeroTroops(), shieldUntil: 0, repair: {}, wins: 0, losses: 0
+  });
+}
+
+/** Recalcula (no próprio objeto) produção, cofre, população e torres a partir dos prédios. */
+export function derive(isl) {
+  let rate = 0, cap = CENTER.vault, popCap = CENTER.pop, towers = 0;
+  for (const id of Object.values(isl.slots)) {
+    const b = BUILDINGS[id];
+    if (!b) continue;
+    rate += b.gold || 0; cap += b.vault || 0; popCap += b.pop || 0;
+    if (b.tower) towers++;
+  }
+  isl.rate = rate; isl.cap = cap; isl.popCap = popCap; isl.towers = towers;
+  isl.pop = troopPop(isl.troops) + troopPop(isl.out);
+  return isl;
+}
+
+export const unlockedTroops = isl => {
+  const set = new Set();
+  for (const id of Object.values(isl.slots)) for (const t of BUILDINGS[id]?.unlocks || []) set.add(t);
+  return set;
+};
+export const freeSlots = isl => Object.values(isl.slots).filter(v => !v).length;
+export const isShielded = (isl, now) => (isl.shieldUntil || 0) > now;
+export const towerActive = (isl, key, now) => (isl.repair?.[key] || 0) <= now;
+
+/** Ouro acumulado: 1 ciclo a cada 15 s; parado no limite do cofre; offline vale no máximo 20 min. */
+export function settle(isl0, now) {
+  const isl = derive(clone(isl0));
+  for (const k of Object.keys(isl.repair || {})) if (isl.repair[k] <= now) delete isl.repair[k];
+  const elapsed = now - isl.goldAt;
+  if (elapsed > 0) {
+    let ticks;
+    if (elapsed > OFFLINE_CAP_MS) { ticks = MAX_TICKS; isl.goldAt = now; }
+    else { ticks = Math.floor(elapsed / TICK_MS); isl.goldAt += ticks * TICK_MS; }
+    if (isl.gold < isl.cap) isl.gold = Math.min(isl.cap, isl.gold + isl.rate * ticks);
+  }
+  if (isl.gold > isl.cap) isl.gold = isl.cap;
+  return isl;
+}
+
+/** Quanto falta para o próximo ciclo de ouro, em ms (só para mostrar na tela). */
+export const nextTickIn = (isl, now) => {
+  const e = now - isl.goldAt;
+  return e <= 0 ? TICK_MS : TICK_MS - (e % TICK_MS);
+};
+
+// ---------- construção ----------
+export function build(isl0, key, type, now) {
+  const b = BUILDINGS[type];
+  if (!b) fail("Prédio desconhecido.");
+  const isl = settle(isl0, now);
+  if (!(key in isl.slots)) fail("Esse espaço não existe.");
+  if (isl.slots[key]) fail("Esse espaço já está ocupado.");
+  if (isTower(type) && isl.towers >= MAX_TOWERS) fail(`Cada ilha pode ter no máximo ${MAX_TOWERS} torres.`);
+  if (isl.gold < b.cost) fail("Ouro insuficiente.");
+  isl.gold -= b.cost;
+  isl.slots[key] = type;
+  return derive(isl);
+}
+
+export function demolish(isl0, key, now) {
+  const isl = settle(isl0, now);
+  const id = isl.slots[key];
+  if (!id) fail("Não há nada para demolir aqui.");
+  isl.slots[key] = "";
+  delete isl.repair[key];
+  derive(isl);
+  if (isl.pop > isl.popCap) fail("Não dá para demolir: as tropas ficariam sem moradia. Reduza o exército antes.");
+  if (isl.gold > isl.cap) fail("Não dá para demolir: o cofre ficaria menor que o seu ouro. Gaste ouro antes.");
+  return isl;
+}
+
+export function expand(isl0, now) {
+  const isl = settle(isl0, now);
+  if (isl.slotCount >= MAX_SLOTS) fail(`A ilha já está no tamanho máximo (${MAX_SLOTS} espaços).`);
+  const cost = expandCost(isl.slotCount);
+  if (isl.gold < cost) fail("Ouro insuficiente.");
+  isl.gold -= cost;
+  isl.slots[slotKey(isl.slotCount)] = "";
+  isl.slotCount++;
+  return derive(isl);
+}
+
+export function upgradeWall(isl0, now) {
+  const isl = settle(isl0, now);
+  if (isl.walls >= MAX_WALL) fail("A muralha já está no nível máximo.");
+  const cost = wallCost(isl.walls + 1);
+  if (isl.gold < cost) fail("Ouro insuficiente.");
+  isl.gold -= cost;
+  isl.walls++;
+  return derive(isl);
+}
+
+// ---------- exército ----------
+export function recruit(isl0, type, lots, now) {
+  const t = TROOPS[type];
+  if (!t) fail("Tropa desconhecida.");
+  lots = lots | 0;
+  if (lots < 1 || lots > 50) fail("Quantidade de lotes inválida.");
+  const isl = settle(isl0, now);
+  if (!unlockedTroops(isl).has(type)) fail(`Construa ${BUILDINGS[t.needs].name} para recrutar ${t.name}.`);
+  const cost = t.cost * lots;
+  if (isl.gold < cost) fail("Ouro insuficiente.");
+  if (isl.pop + lotPop(type) * lots > isl.popCap) fail("Sem vagas de população. Construa Casas ou Apartamentos.");
+  isl.gold -= cost;
+  isl.troops[type] += t.lot * lots;
+  return derive(isl);
+}
+
+/** Tira tropas de casa (ataque ou guarnição): continuam contando na população em "out". */
+export function sendOut(isl0, troops, now) {
+  const isl = settle(isl0, now);
+  let total = 0;
+  for (const t of TROOP_TYPES) {
+    const n = troops[t] | 0;
+    if (n < 0) fail("Quantidade inválida.");
+    if (n > isl.troops[t]) fail(`Você não tem ${TROOPS[t].name} suficiente em casa.`);
+    total += n;
+  }
+  if (total < 1) fail("Escolha pelo menos uma tropa.");
+  for (const t of TROOP_TYPES) { const n = troops[t] | 0; isl.troops[t] -= n; isl.out[t] += n; }
+  return derive(isl);
+}
+
+/** Tropas voltam para casa (sobreviventes) e deixam de estar "fora" (as enviadas). */
+export function bringHome(isl0, survivors, sent, now) {
+  const isl = settle(isl0, now);
+  for (const t of TROOP_TYPES) {
+    isl.troops[t] += survivors?.[t] | 0;
+    isl.out[t] = Math.max(0, isl.out[t] - (sent?.[t] | 0));
+  }
+  return derive(isl);
+}
+
+// ---------- efeitos do combate e doações ----------
+export function applyClaim(isl0, { loot = 0, survivors, sent, won }, now) {
+  const isl = bringHome(isl0, survivors, sent, now);
+  isl.gold = Math.min(isl.cap, isl.gold + (loot | 0));
+  if (won) isl.wins++; else isl.losses++;
+  return isl;
+}
+
+/** Defensor sofre o resultado: perdas, saque, escudo e torres em reparo. */
+export function applyHit(isl0, { loot = 0, losses = {}, shield = false, towersDown = [] }, now) {
+  const isl = settle(isl0, now);
+  isl.gold = Math.max(0, isl.gold - loot);
+  for (const t of TROOP_TYPES) isl.troops[t] = Math.max(0, isl.troops[t] - (losses[t] | 0));
+  if (shield) {
+    isl.shieldUntil = now + SHIELD_MS;
+    for (const k of towersDown) isl.repair[k] = now + REPAIR_MS;
+  }
+  return derive(isl);
+}
+
+export function donationParts(amount) {
+  amount = amount | 0;
+  const fee = Math.max(1, Math.floor(amount * ALLIANCE.donationFee));
+  return { fee, net: amount - fee };
+}
+
+export function checkDonation(isl, receiver, amount, now) {
+  amount = amount | 0;
+  if (amount < MIN_DONATION) fail(`A doação mínima é de ${MIN_DONATION} de ouro.`);
+  const me = settle(isl, now);
+  if (me.gold < amount) fail("Ouro insuficiente.");
+  const them = settle(receiver, now);
+  const { net } = donationParts(amount);
+  if (them.cap - them.gold < net) fail("O cofre do aliado não comporta essa doação.");
+  return { me, net, fee: amount - net };
+}
+
+export function payAllianceCost(isl0, now) {
+  const isl = settle(isl0, now);
+  if (isl.aid) fail("Você já está em uma aliança.");
+  if (isl.gold < ALLIANCE.cost) fail(`Criar uma aliança custa ${ALLIANCE.cost.toLocaleString("pt-BR")} de ouro.`);
+  isl.gold -= ALLIANCE.cost;
+  return isl;
+}
+
+// ---------- defesa (para o motor de combate) ----------
+export function defenseOf(isl, now) {
+  const towers = [];
+  for (const [key, id] of Object.entries(isl.slots).sort((a, b) => a[0].slice(1) - b[0].slice(1)))
+    if (isTower(id) && towerActive(isl, key, now)) towers.push({ key, type: id });
+  return { walls: isl.walls | 0, towers, troops: { ...isl.troops } };
+}
+
+export function powerOf(troops) {
+  return TROOP_TYPES.reduce((n, t) => n + (troops?.[t] | 0) * TROOPS[t].atk, 0);
+}
+
+export function cleanTag(s) { return String(s || "").toLowerCase().replace(/[^a-z0-9]/g, "").slice(0, 5); }
+export function cleanAllianceName(s) { return String(s || "").trim().replace(/\s+/g, " ").slice(0, 24); }

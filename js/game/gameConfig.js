@@ -1,0 +1,55 @@
+// Ilhas do Papo: TODOS os números do jogo ficam aqui (custos, produção, status).
+// Mexeu aqui, mexeu no jogo: o restante do código só lê estas tabelas.
+
+export const TICK_MS = 15000;                 // os prédios geram ouro a cada 15 s
+export const OFFLINE_CAP_MS = 20 * 60 * 1000; // ganho offline limitado a 20 min
+export const MAX_TICKS = OFFLINE_CAP_MS / TICK_MS; // 80
+
+export const START_GOLD = 600;
+export const BASE_SLOTS = 8;
+export const MAX_SLOTS = 16;
+export const CENTER = { id: "center", name: "Centro da Ilha", icon: "🏛️", pop: 10, vault: 2500 }; // vem de graça, não ocupa slot
+export const expandCost = slotCount => 500 * (slotCount - (BASE_SLOTS - 1)); // 8→9 custa 500, 9→10 custa 1000 ... 15→16 custa 4000
+
+export const MAX_TOWERS = 4;
+export const MAX_WALL = 5;
+export const WALL_HP_PER_LEVEL = 350;
+export const wallCost = level => 500 * level;          // custo para chegar ao nível `level`
+export const wallHp = level => WALL_HP_PER_LEVEL * level;
+
+export const TRAVEL_MS = 30 * 1000;           // tempo de viagem do ataque
+export const MAX_ROUNDS = 5;
+export const LOOT_PCT = 0.25;                 // saque: 25% do ouro do cofre
+export const SHIELD_MS = 15 * 60 * 1000;      // escudo após ataque bem-sucedido
+export const REPAIR_MS = 3 * 60 * 1000;       // torre derrotada fica em reparo
+export const CANNON_VS_HEAVY = 1.25;          // canhão: +25% contra Soldado Pesado
+
+export const ALLIANCE = { cost: 1000, maxMembers: 5, donationFee: 0.10 };
+export const MIN_DONATION = 20;
+
+// ---------- prédios (slot = ocupa 1 espaço da ilha) ----------
+export const BUILDINGS = {
+  farm:      { id: "farm",      name: "Fazenda",               icon: "🌾", group: "Economia",  cost: 600,  gold: 120,  desc: "+120 ouro / 15 s" },
+  mine:      { id: "mine",      name: "Mineração",             icon: "⛏️", group: "Economia",  cost: 1500, gold: 350,  desc: "+350 ouro / 15 s" },
+  oil:       { id: "oil",       name: "Escavação de Petróleo", icon: "🛢️", group: "Economia",  cost: 3200, gold: 850,  desc: "+850 ouro / 15 s" },
+  bank:      { id: "bank",      name: "Banco / Cofre",         icon: "🏦", group: "Economia",  cost: 800,  vault: 3000, desc: "+3.000 de capacidade no cofre" },
+  house:     { id: "house",     name: "Casa",                  icon: "🏠", group: "Habitação", cost: 400,  pop: 15,    desc: "+15 vagas de população" },
+  apartment: { id: "apartment", name: "Apartamento",           icon: "🏢", group: "Habitação", cost: 1100, pop: 50,    desc: "+50 vagas de população" },
+  cabin:     { id: "cabin",     name: "Cabana",                icon: "🛖", group: "Militar",   cost: 650,  unlocks: ["base", "archer"], desc: "Recruta Soldado Base e Arqueiro" },
+  camp:      { id: "camp",      name: "Acampamento",           icon: "⛺", group: "Militar",   cost: 1400, unlocks: ["base", "archer", "heavy", "sniper"], desc: "Recruta Pesado e Sniper (e os básicos)" },
+  tower_archer:   { id: "tower_archer",   name: "Torre de Arqueiros", icon: "🏹", group: "Defesa", cost: 550,  tower: true, hp: 250, atk: 45,  desc: "250 HP · 45 ATK" },
+  tower_cannon:   { id: "tower_cannon",   name: "Canhão Costeiro",    icon: "💣", group: "Defesa", cost: 1200, tower: true, hp: 450, atk: 110, bonusVsHeavy: CANNON_VS_HEAVY, desc: "450 HP · 110 ATK · +25% contra Pesados" },
+  tower_sentinel: { id: "tower_sentinel", name: "Torre Sentinela",    icon: "🗼", group: "Defesa", cost: 2200, tower: true, hp: 350, atk: 210, focusMaxAtk: true, desc: "350 HP · 210 ATK · mira no maior ATK" }
+};
+export const BUILD_ORDER = ["farm", "mine", "oil", "bank", "house", "apartment", "cabin", "camp", "tower_archer", "tower_cannon", "tower_sentinel"];
+export const isTower = id => !!BUILDINGS[id]?.tower;
+
+// ---------- tropas (compradas em lotes) ----------
+export const TROOP_TYPES = ["base", "archer", "heavy", "sniper"];
+export const TROOPS = {
+  base:   { id: "base",   name: "Soldado Base",   icon: "🗡️", lot: 5, cost: 250, pop: 1, hp: 40,  atk: 10, needs: "cabin" },
+  archer: { id: "archer", name: "Arqueiro",       icon: "🏹", lot: 2, cost: 250, pop: 1, hp: 25,  atk: 35, needs: "cabin" },
+  heavy:  { id: "heavy",  name: "Soldado Pesado", icon: "🛡️", lot: 5, cost: 800, pop: 2, hp: 140, atk: 28, needs: "camp" },
+  sniper: { id: "sniper", name: "Sniper",         icon: "🎯", lot: 3, cost: 800, pop: 2, hp: 45,  atk: 95, needs: "camp" }
+};
+export const lotPop = t => TROOPS[t].lot * TROOPS[t].pop;
