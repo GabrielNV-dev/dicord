@@ -15,6 +15,7 @@ import { state } from "../state.js";
 import * as G from "./gameLogic.js";
 import { resolveBattle } from "./combatEngine.js";
 import { TRAVEL_MS, LOOT_PCT, ALLIANCE, TROOP_TYPES } from "./gameConfig.js";
+import { stableOrder } from "./gameLayout.js";
 
 export { GameError } from "./gameLogic.js";
 const bad = msg => { throw new G.GameError(msg); };
@@ -224,7 +225,8 @@ export const projected = () => (S.island ? G.settle(S.island, now()) : null);
 /* ---------- jogadores ---------- */
 export async function loadPlayers() {
   const snap = await getDocs(query(col("islands"), limit(200)));
-  S.players = snap.docs.filter(d => d.id !== me()).map(d => ({ uid: d.id, ...fromDoc(d.data()), updatedMs: d.data().updatedAt?.toMillis?.() || 0 }));
+  // ordem estável (conta mais antiga primeiro): é ela que define onde cada ilha fica no mapa
+  S.players = stableOrder(snap.docs.filter(d => d.id !== me()).map(d => ({ uid: d.id, ...fromDoc(d.data()), updatedMs: d.data().updatedAt?.toMillis?.() || 0, createdMs: d.data().createdAt?.toMillis?.() || 0 })));
   emit("players");
   return S.players;
 }

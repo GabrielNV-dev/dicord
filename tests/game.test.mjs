@@ -149,4 +149,33 @@ t("sem prédio de produção a renda básica evita travar o jogo", () => {
   assert.equal(i.rate, 120, "com fazenda a renda básica some");
 });
 
+// ---------- mapa: posição das ilhas ----------
+import { spiral, layout, stableOrder, cellPx } from "../js/game/gameLayout.js";
+import { SLOT_HEX } from "../js/game/gameWorld.js";
+t("espiral: 1 + 6 + 12 células, sem repetir, anel 1 colado no centro", () => {
+  const cells = spiral(19), keys = new Set(cells.map(c => c.join(",")));
+  assert.equal(keys.size, 19);
+  const dist = ([q, r]) => Math.max(Math.abs(q), Math.abs(r), Math.abs(q + r));
+  assert.deepEqual(cells.slice(1, 7).map(dist), [1, 1, 1, 1, 1, 1]);
+  assert.deepEqual(cells.slice(7).map(dist), Array(12).fill(2));
+});
+t("layout: eu fico no centro e ninguém sobrepõe ninguém", () => {
+  const others = stableOrder(Array.from({ length: 30 }, (_, i) => ({ uid: "u" + i, createdMs: 1000 + (i * 7919) % 31 })));
+  const pos = layout("eu", others);
+  assert.deepEqual(pos.get("eu"), [0, 0]);
+  const pts = [...pos.values()];
+  for (let a = 0; a < pts.length; a++) for (let b = a + 1; b < pts.length; b++) assert.ok(Math.hypot(pts[a][0] - pts[b][0], pts[a][1] - pts[b][1]) > 400, "ilhas muito coladas");
+});
+t("layout estável: conta nova entra no anel de fora e ninguém muda de lugar", () => {
+  const base = stableOrder([{ uid: "b", createdMs: 20 }, { uid: "a", createdMs: 10 }, { uid: "c", createdMs: 30 }]);
+  const before = layout("eu", base);
+  const after = layout("eu", stableOrder([...base, { uid: "novo", createdMs: 99 }]));
+  for (const o of base) assert.deepEqual(after.get(o.uid), before.get(o.uid));
+});
+t("terrenos: 16 posições hexagonais únicas, todas no raio 1 ou 2 e fora do Centro", () => {
+  assert.equal(SLOT_HEX.length, 16);
+  assert.equal(new Set(SLOT_HEX.map(s => s.join(","))).size, 16);
+  for (const [q, r] of SLOT_HEX) { const d = Math.max(Math.abs(q), Math.abs(r), Math.abs(q + r)); assert.ok(d === 1 || d === 2); }
+});
+
 console.log(`\n${n} testes passaram`);

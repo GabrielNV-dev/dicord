@@ -308,13 +308,25 @@
 
 <!-- APARÊNCIA -->
 <div id="game-alert" class="game-alert hidden" role="alert"></div>
-<div id="game" class="game-world hidden" role="dialog" aria-label="Ilhas">
-  <canvas id="game-canvas" aria-label="Sua ilha"></canvas>
+<div id="game" class="game-world hidden no-panel" role="dialog" aria-label="Ilhas">
+  <canvas id="game-canvas" aria-label="Mapa das ilhas"></canvas>
   <div class="gw-top">
     <button type="button" id="game-back" class="gw-back">← Voltar ao Papo</button>
     <h2 id="game-title">🏝️ Ilhas</h2>
-    <span class="g-gold"><b id="game-gold">🪙 0</b><small id="game-next"></small></span>
-    <button type="button" id="game-panel-toggle" class="gw-toggle" aria-label="Mostrar ou esconder o painel">☰</button>
+    <div class="gw-hud" aria-live="off">
+      <div class="gw-hud-row"><span id="hud-pop" title="População">👥 0/10</span><span id="hud-timer" title="Próximo ganho de ouro">0:15</span><span class="g-gold"><b id="game-gold">🪙 0</b></span></div>
+      <small id="game-next"></small>
+    </div>
+    <button type="button" id="game-home" class="gw-toggle" aria-label="Voltar para a minha ilha" title="Minha ilha">🏠</button>
+    <button type="button" id="game-panel-toggle" class="gw-toggle" aria-label="Mostrar ou esconder o painel" title="Exército, ilhas, aliança e batalhas">☰</button>
+  </div>
+  <div class="gw-avatars" id="game-avatars"></div>
+  <canvas id="game-mini" class="gw-mini" aria-label="Minimapa"></canvas>
+  <div id="game-place" class="gw-place hidden"></div>
+  <div id="game-target" class="gw-target hidden"></div>
+  <div class="gw-build" id="game-build">
+    <div class="gb-menu hidden" id="gb-menu"></div>
+    <button type="button" class="gb-toggle" id="gb-toggle">🏗️ CONSTRUIR <kbd>B</kbd></button>
   </div>
   <aside class="gw-panel" id="game-panel">
     <div id="game-tabs" class="game-tabs"></div>
