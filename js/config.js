@@ -1,11 +1,12 @@
 /* ========= CONFIGURAÇÃO DO SEU PROJETO FIREBASE ========= */
 export const firebaseConfig = {
-  apiKey: "AIzaSyAHIuFJraKDiy-o5F6VQ--4cVcmKEuVyx8",
-  authDomain: "appmsg-e557e.firebaseapp.com",
-  projectId: "appmsg-e557e",
-  storageBucket: "appmsg-e557e.firebasestorage.app",
-  messagingSenderId: "728239788298",
-  appId: "1:728239788298:web:02eeca9eb3386c6ee46af3"
+  apiKey: "AIzaSyB8eh3RYx_RQQRK-gycG4szKpFVfwioj7E",
+  authDomain: "appmsg-e30b4.firebaseapp.com",
+  projectId: "appmsg-e30b4",
+  storageBucket: "appmsg-e30b4.firebasestorage.app",
+  messagingSenderId: "942292399266",
+  appId: "1:942292399266:web:897d6c4a2b9bcf348ad3fb",
+  measurementId: "G-570TY8PHXC"
 };
 
 /* ========= GIFs (KLIPY) =========
